@@ -390,8 +390,8 @@ function resolveStaleMsByTier(): Record<RefreshTier, number> {
 /**
  * #111: staleness threshold (ms) for one session row, from the SAME tier table as `/availability`
  * (the session's lead days from `today` -> RefreshTier -> margin-applied TTL). Replaces the old flat 2h
- * gate that made healthy T2 rows look permanently stale. TOGETHER_FRESHNESS_STALE_MS is retired; tune
- * via REFRESH_TTL_T{0,1,2}_MS and AVAILABILITY_STALE_MARGIN.
+ * gate that made healthy T2 rows look permanently stale. Tune via REFRESH_TTL_T{0,1,2}_MS and
+ * AVAILABILITY_STALE_MARGIN.
  */
 export function sessionStaleMs(
   date: string,
