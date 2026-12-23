@@ -20,7 +20,7 @@ export interface SessionAvailability {
   startTime: string;
   /** Sellable capacity = every seat the public could occupy (available + taken), as the caller
    *  defines "taken" for its chain. EXCLUDES spacers/structural. (The Event CLI counts
-   *  available + sold + unavailable, since Event maps sold/held seats to `unavailable`.) */
+   *  available + sold + unavailable, since Event's held or unreleased seats map to `unavailable`.) */
   totalSeats: number;
   /** Currently available. */
   availableSeats: number;

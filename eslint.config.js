@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/playwright-report/**",
       "**/test-results/**",
       "design/iterations/shots/**",
+      "brag-output/**",
     ],
   },
   js.configs.recommended,

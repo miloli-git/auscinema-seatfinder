@@ -286,6 +286,34 @@ test("rate limit: forwarded clients behind Caddy get separate buckets", async ()
   assert.equal(otherClient.statusCode, 200);
 });
 
+test("trust proxy: forwarded addresses count only when a private proxy sends them", async () => {
+  const server = buildServer({
+    adapters: { event: stubEventAdapter() },
+    rateLimit: { max: 1, windowMs: 60_000 },
+    logger: false,
+  });
+  const seen: string[] = [];
+  server.addHook("onRequest", async (req) => {
+    seen.push(req.ip);
+  });
+  const statusFor = async (remoteAddress: string, forwardedFor: string) => {
+    const headers = { "x-forwarded-for": forwardedFor };
+    return (await server.inject({ method: "GET", url: "/healthz", remoteAddress, headers })).statusCode;
+  };
+
+  const proxy = "172.18.0.5";
+  assert.equal(await statusFor(proxy, "203.0.113.10"), 200);
+  assert.equal(await statusFor(proxy, "203.0.113.11"), 200);
+  assert.equal(await statusFor(proxy, "203.0.113.10"), 429);
+
+  // A public peer that changes the header on each request stays in its own single bucket.
+  const direct = "198.51.100.7";
+  assert.equal(await statusFor(direct, "203.0.113.20"), 200);
+  assert.equal(await statusFor(direct, "203.0.113.21"), 429);
+
+  assert.deepEqual(seen, ["203.0.113.10", "203.0.113.11", "203.0.113.10", direct, direct]);
+});
+
 // --- Gap 2: /best session cap (no silent truncation) ------------------------
 
 test("/best caps fan-out to maxSessions and reports droppedSessions", async () => {
@@ -487,4 +515,27 @@ test("/cinemas -> 200 + array of cinemas; unknown chain -> 400", async () => {
 
   const missing = await server.inject({ method: "GET", url: "/cinemas" });
   assert.equal(missing.statusCode, 400);
+});
+
+test("/best counts free seats in the seat map, not in the listing feed (#122)", async () => {
+  const sessions = [makeSession("mapped", "event", 999), makeSession("empty-map", "event", 204)];
+  const adapter = fakeAdapter({
+    sessions,
+    getSeatMap: async (id) => {
+      const map = tinySeatMap(id, "event");
+      return id === "empty-map" ? { ...map, seats: [] } : map;
+    },
+  });
+  const server = buildServer({ adapters: { event: adapter }, logger: false });
+
+  const res = await server.inject({
+    method: "GET",
+    url: "/best?chain=event&movieId=m1&cinemaIds=c1&date=2026-07-21",
+  });
+  const body = res.json() as { sessions: Array<{ session: { id: string; seatsAvailable?: number } }> };
+  const free = new Map(body.sessions.map((s) => [s.session.id, s.session.seatsAvailable]));
+  const expected = tinySeatMap("mapped", "event").seats.filter((s) => s.status === "available").length;
+  assert.equal(free.get("mapped"), expected);
+  assert.equal(free.get("empty-map"), undefined, "an empty map is unknown, not 0 free");
+  assert.equal(sessions[0]!.seatsAvailable, 999, "the shared listing object is not changed");
 });

@@ -9,7 +9,7 @@ import type {
   SeatStatus,
   ScreenFormat,
 } from "@auscinema/core";
-import { UpstreamError, createUpstreamRetry, isAbortError, safePosterUrl } from "@auscinema/core";
+import { UpstreamError, createUpstreamRetry, isAbortError, localWallTime, safePosterUrl } from "@auscinema/core";
 
 /**
  * Injectable HTTP-JSON fetcher so parsing can run against fixtures without network.
@@ -176,11 +176,6 @@ function mapFormat(attr: string, label: string): ScreenFormat {
   return { kind, raw };
 }
 
-/** "2026-06-24T15:30:00.000000+10:00" -> "2026-06-24T15:30:00+10:00" (drop microseconds). */
-function cleanTime(s: string | undefined): string {
-  return (s ?? "").replace(/\.\d+(?=[+\-Z]|$)/, "");
-}
-
 function parseSessions(raw: unknown, query: SessionQuery, base: string): Session[] {
   const out: Session[] = [];
   const wantCinemas = new Set(query.cinemaIds);
@@ -215,7 +210,7 @@ function parseSessions(raw: unknown, query: SessionQuery, base: string): Session
       movieName: str(movie.title) ?? "",
       cinemaId,
       cinemaName: str(cinema.name) ?? "",
-      startTime: cleanTime(str(hit.showtime)) || date,
+      startTime: localWallTime(str(hit.showtime) ?? "") || date,
       format: mapFormat(attr, label),
       seatsAvailable: num(hit.seatsAvailable),
       seatAllocation: hit.isAllocatedSeating === true,

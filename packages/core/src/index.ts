@@ -10,3 +10,4 @@ export * from "./fit-tier.js";
 export * from "./refresh-tiers.js";
 export * from "./url.js";
 export * from "./retry.js";
+export * from "./wall-time.js";

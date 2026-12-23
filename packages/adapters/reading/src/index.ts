@@ -9,7 +9,7 @@ import type {
   SeatStatus,
   ScreenFormat,
 } from "@auscinema/core";
-import { UpstreamError, createUpstreamRetry, isAbortError, safePosterUrl } from "@auscinema/core";
+import { UpstreamError, createUpstreamRetry, isAbortError, localWallTime, safePosterUrl } from "@auscinema/core";
 import { Buffer } from "node:buffer";
 
 /**
@@ -334,7 +334,7 @@ function parseSessions(
             // #67: resolved from listCinemas() by the caller (mirrors Event/Village, which get the
             // name embedded in-payload — Reading's films feed has no name, so it's joined in here).
             cinemaName,
-            startTime: str(sh.date_time) ?? "",
+            startTime: localWallTime(str(sh.date_time) ?? ""),
             format: mapFormat(screenType),
             screenName: str(sh.auditorium) || undefined,
             seatsAvailable:

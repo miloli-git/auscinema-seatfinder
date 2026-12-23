@@ -46,8 +46,8 @@ export function toSeatUpserts(map: SeatMap, pref?: SeatPreference): SeatUpsert[]
 
 /**
  * Sellable capacity (#47b): every seat the FULL seat map counts as seatable, per the shared core
- * `isSeatable` predicate (the #49 lesson — available+sold+unavailable, since Event maps sold/held
- * seats to `unavailable`). Computed here (not in `toSeatUpserts`, which already only sees the
+ * `isSeatable` predicate (the #49 lesson — available+sold+unavailable, since Event's held or
+ * unreleased seats map to `unavailable`). Computed here (not in `toSeatUpserts`, which already only sees the
  * available-filtered subset) so both ingester write paths (sweep + refresh) count from the same
  * raw map before any filtering.
  */
@@ -72,10 +72,9 @@ export function sessionToUpsert(session: Session, watchId: number, totalSeats?: 
     cinemaId: session.cinemaId,
     ...(session.cinemaName !== undefined ? { cinemaName: session.cinemaName } : {}),
     // `date` is derived from the local date prefix in app code (NOT from the timestamptz column),
-    // so session date-filing is TZ-safe regardless of how Postgres interprets start_time. Note:
-    // start_time is stored in a TIMESTAMPTZ column; offset-less chains (Event/Hoyts) are read in
-    // the DB session timezone, so start_time wall-time is approximate for display only. v1 confirms
-    // the live seat map on open, so this cache value is not authoritative.
+    // so session date-filing is TZ-safe regardless of how Postgres interprets start_time.
+    // start_time must reach the TIMESTAMPTZ column as wall time with no offset: the API prints it
+    // back in UTC, so an offset here would shift the time people see.
     date: session.startTime.slice(0, 10),
     startTime: session.startTime,
     format: session.format.raw || session.format.kind,

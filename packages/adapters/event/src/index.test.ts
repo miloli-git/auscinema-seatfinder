@@ -509,3 +509,25 @@ test("C8 listSessions: propagates one per-cinema request failure without returni
   );
   assertGetSessionsRequests(urls, ["15", "96"]);
 });
+
+test("#97 getSeatMap: Booked is sold, Sold still is, and an unknown status stays unavailable", async () => {
+  // Raw statuses in the fixture: 152 Available, 27 Booked, 4 Companion, 3 Special, 154 Spacer.
+  const text = JSON.stringify(loadFixture("getseating.imax-frontsection.json"));
+  const count = async (payload: string): Promise<Record<string, number>> => {
+    const map = await adapterReturning(JSON.parse(payload)).getSeatMap("15428913");
+    const out: Record<string, number> = {};
+    for (const s of map.seats) out[s.status] = (out[s.status] ?? 0) + 1;
+    return out;
+  };
+  const asSold = { available: 152, sold: 27, companion: 4, special: 3, spacer: 154 };
+
+  assert.deepEqual(await count(text), asSold);
+  assert.deepEqual(await count(text.replaceAll('"Status":"Booked"', '"Status":"Sold"')), asSold);
+  assert.deepEqual(await count(text.replaceAll('"Status":"Booked"', '"Status":"Held"')), {
+    available: 152,
+    unavailable: 27,
+    companion: 4,
+    special: 3,
+    spacer: 154,
+  });
+});
