@@ -257,8 +257,8 @@ addition rather than dropping the field.
 ```sql
 -- #47b soldHeldPct (date-availability module). Sellable capacity = available + sold + unavailable,
 -- computed from the FULL seat map at ingest time (before toSeatUpserts filters to available-only) —
--- the same isSeatable() rule scripts/lead-time.ts already uses for the #49 lesson (Event maps
--- sold/held seats to `unavailable`; counting only available+sold undercounts a barely-released
+-- the same isSeatable() rule scripts/lead-time.ts already uses for the #49 lesson (Event's held or
+-- unreleased seats map to `unavailable`; counting only available+sold undercounts a barely-released
 -- house). NULL for any row ingested before this column existed; the API treats NULL as "not
 -- derivable" (§4.3), never as 0.
 ALTER TABLE IF EXISTS sessions ADD COLUMN IF NOT EXISTS total_seats INTEGER NULL;
@@ -398,13 +398,13 @@ framing. Seed data (conceptually):
 
 - `today` = `2026-07-14` (Sydney), `REFRESH_HORIZON_DAYS` = 35 → `horizonDate` = `2026-08-18`.
 - `maxCachedDate` = `2026-07-30` (ingester hasn't reached the far edge of the horizon yet).
-- **2026-07-14 (today):** one Event session, `total_seats = 120`, `seats_available = 8`,
-  `session_seats` gives no run of 3 in-zone (party=3) → `no-qualifying-block`. `soldHeldPct` =
+- **2026-07-14 (today):** one Event session, `total_seats = 120`, 8 `session_seats` rows
+  (free seats) with no run of 3 in-zone (party=3) → `no-qualifying-block`. `soldHeldPct` =
   round(100*(120-8)/120) = `93`. Since `93 >= AVAILABILITY_SOLD_HELD_THRESHOLD_PCT` (90 default),
   state resolves to **`sold-held-now`** instead (state-selection order, §3), not
   `no-qualifying-block` — exercises the threshold boundary.
 - **2026-07-16:** two sessions (Event IMAX, Village Vmax). Event has a qualifying party-3 block
-  (avgScore 91); this date's `total_seats`/`seats_available` give `soldHeldPct = 42`. → `good-block`,
+  (avgScore 91); this date's `total_seats` and `session_seats` row counts give `soldHeldPct = 42`. → `good-block`,
   `bestBlockScore = 91`, `earliest`/`earliestLeadDays = 2`.
 - **2026-07-17:** one session, `total_seats = NULL` (pre-migration row, not yet refreshed) →
   `soldHeldPct: null` in the response regardless of its block state — exercises §4.3.

@@ -46,8 +46,8 @@ export function toSeatUpserts(map: SeatMap, pref?: SeatPreference): SeatUpsert[]
 
 /**
  * Sellable capacity (#47b): every seat the FULL seat map counts as seatable, per the shared core
- * `isSeatable` predicate (the #49 lesson — available+sold+unavailable, since Event maps sold/held
- * seats to `unavailable`). Computed here (not in `toSeatUpserts`, which already only sees the
+ * `isSeatable` predicate (the #49 lesson — available+sold+unavailable, since Event's held or
+ * unreleased seats map to `unavailable`). Computed here (not in `toSeatUpserts`, which already only sees the
  * available-filtered subset) so both ingester write paths (sweep + refresh) count from the same
  * raw map before any filtering.
  */
