@@ -98,7 +98,7 @@ how `SessionAvailability[]` gets assembled:
 | Session source | `adapter.listSessions()` per date in a scanned range | `SELECT ... FROM sessions WHERE movie_id=... [AND cinema_id=...] AND disappeared_at IS NULL AND date >= today` — same liveness filter as `/together`/`/options` |
 | Seat map source | `adapter.getSeatMap(session.id)` live per session | `SELECT seat_id, row, col, score FROM session_seats WHERE session_id = ANY($ids)`, same table `/together` already reads |
 | Adjacency | `findAdjacentBlocks(blockSeats, { minScore, size: party })` | **identical call**, same `packages/core/src/blocks.ts`, no change |
-| `totalSeats`/`availableSeats` | computed from the live seat map's raw statuses (`isSeatable`) | see §4 — `sessions.seats_available` (existing) + `sessions.total_seats` (new column, §4.2) |
+| `totalSeats`/`availableSeats` | computed from the live seat map's raw statuses (`isSeatable`) | see §4 — `session_seats` row count (existing) + `sessions.total_seats` (new column, §4.2) |
 | `today` | system clock, read once in the CLI | `sydneyDate(new Date())`, same helper `/together`/`/options` already use — core still never reads a clock |
 | Party | single scalar | single scalar (identical — no change) |
 | Fit tier | N/A (CLI predates fit tiers) | **Together-only** — this module answers "earliest date with ONE adjacent block of N," full stop. It does NOT compute Nearby/Split. That ranking lives only in `/options`'s §1.5 fit-tier algorithm (locked by the 2026-07-02 build-plan revision, decision 2: "Known honesty gap accepted for v1: no 'earliest date at least Nearby' answer.") |
@@ -238,10 +238,9 @@ ONLY... sold/aisle/spacer seats are intentionally not stored."* `leadtime.ts`'s 
 `totalSeats` (sellable capacity: available + sold + unavailable, per the #49 lesson embedded in
 `scripts/lead-time.ts`'s `isSeatable()`) and `availableSeats`. The cache today gives us:
 
-- `availableSeats` — derivable two ways, both already correct: `sessions.seats_available` (populated
-  from `session.seatsAvailable` at ingest, `packages/ingester/src/sweep.ts:66`) OR `COUNT(*) FROM
-  session_seats WHERE session_id = ?` (same number, since `session_seats` is exactly the
-  available-seat set). Use `seats_available` — it's already a single indexed column read, no join.
+- `availableSeats` — the session's `session_seats` row count: exactly the available seats of the map
+  `total_seats` is counted from. **Not** `sessions.seats_available` (corrected by #122): that is the
+  listing feed's own count, which Hoyts never sends and which often exceeds our total elsewhere.
 - `totalSeats` (sellable capacity) — **not persisted anywhere.** The ingester fetches the full seat
   map (`adapter.getSeatMap`, `packages/ingester/src/sweep.ts:145`) which DOES contain every seat
   (available/sold/unavailable/spacer), but `toSeatUpserts` (`sweep.ts:36`) immediately filters to
@@ -312,8 +311,8 @@ date to `null` — a date with 3 sessions where 2 have real capacity data still 
 `soldHeldPct` from those 2).
 
 Formula per date (reusing `leadtime.ts`'s `soldPct` rounding convention exactly:
-`round(100 * (total - available) / total)`): sum `total_seats` and `(total_seats - seats_available)`
-across the date's sessions that have non-null `total_seats`, then apply the same rounding — this is
+`round(100 * (total - available) / total)`): sum `total_seats` and `(total_seats - free seats)`
+across the date's sessions that have `total_seats > 0`, then apply the same rounding — this is
 an aggregate soldPct across the date's houses, not an average of per-session percentages (avoids
 skew from a tiny 20-seat session sitting next to a 300-seat IMAX house on the same date).
 

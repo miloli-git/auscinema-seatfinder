@@ -45,6 +45,10 @@ See [`../../docs/scoring.md`](../../docs/scoring.md) for the model.
   index-order columns alike (Hoyts adjacency is approximate). Inputs are `BlockSeat`, outputs
   `SeatBlock` (`{ row, rowLabel, startCol, seatIds, avgScore, minScore }`).
 
+### Session times (`src/wall-time.ts`)
+- `localWallTime(iso) → string` — the clock time a chain lists, with fraction and offset dropped.
+  Adapters whose feed carries an offset (Reading, Village) return this as `Session.startTime`.
+
 ### Errors (`src/errors.ts`)
 - `UpstreamError` (+ `UpstreamErrorKind`) — typed chain-failure error every adapter throws so the
   API can map to a meaningful status (502 upstream / 503 timeout) instead of a blanket 500.
