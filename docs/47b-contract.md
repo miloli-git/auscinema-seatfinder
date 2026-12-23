@@ -143,7 +143,7 @@ package owns Postgres.
 |---|---|---|
 | `good-block` | At least one session that date has `findAdjacentBlocks(seats, {minScore, size: party}).length > 0` | `bestBlockScore` = best `avgScore` across that date's qualifying sessions |
 | `no-qualifying-block` | ≥1 session cached that date, but none has a `party`-size block ≥ `minScore` | Distinct from `sold-held-now`: this state doesn't require the date to be highly sold — it may have plenty of available seats that just aren't in one contiguous in-zone run of size `party` (e.g. all singles/pairs, no run of 3 for a party of 3) |
-| `sold-held-now` | ≥1 session cached that date, no qualifying block, AND aggregate `soldHeldPct` (§4) for the date is at or above a "highly sold" threshold | Threshold: reuse `TOGETHER_FRESHNESS_STALE_MS`'s sibling-constant pattern — new `AVAILABILITY_SOLD_HELD_THRESHOLD_PCT` env, default **90** (a date where 90%+ of sellable capacity is gone reads as "sold/held now" rather than the more generic "no qualifying block," per the copy discipline in §5). Below the threshold with no qualifying block → falls through to `no-qualifying-block`, not this state. |
+| `sold-held-now` | ≥1 session cached that date, no qualifying block, AND aggregate `soldHeldPct` (§4) for the date is at or above a "highly sold" threshold | Threshold: `AVAILABILITY_SOLD_HELD_THRESHOLD_PCT` env, default **90** (a date where 90%+ of sellable capacity is gone reads as "sold/held now" rather than the more generic "no qualifying block," per the copy discipline in §5). Below the threshold with no qualifying block → falls through to `no-qualifying-block`, not this state. |
 | `stale` | The date's freshest session `fetched_at` is older than its **tier's** staleness threshold — see §3.2 (#86 fix, 2026-07-06; superseded the original fixed `freshnessStaleMs()` gate) | Takes priority over `good-block`/`no-qualifying-block`/`sold-held-now` in the state-selection order below — a stale row shouldn't claim `good-block` confidently even if the last-known data had one |
 | `not-cached` | Zero sessions cached for this date | Split into two sub-cases by copy, NOT by a 6th state (the locked spec is explicit: states are exhaustive at 5) — see §3.1 |
 
@@ -154,7 +154,7 @@ whose only session data is hours old is never reported as a confident `good-bloc
 ### 3.2 Tier-aware staleness gate (#86 fix, 2026-07-06)
 
 **The bug.** `/availability` originally gated every date's `stale` state on one fixed threshold,
-`freshnessStaleMs()` (2h default) — the SAME constant `/together`/`/options` use for their own
+`freshnessStaleMs()` (2h default) — the SAME constant `/together`/`/options` then used for their own
 per-request freshness metadata. But the ingester's refresh scheduler (`packages/ingester/src/refresh.ts`,
 #30 P30.1) makes a DIFFERENT, TIER-DEPENDENT promise: a far-out (T2, 8+ days out) date is only
 refreshed on a 24h TTL, not a 2h one. So a T2 date refreshed exactly on the scheduler's own schedule
@@ -181,10 +181,8 @@ env `AVAILABILITY_STALE_MARGIN`). So the effective thresholds are T0 1.5h / T1 9
 — the live-evidence 19.5h-at-14-days-out case (T2) is comfortably inside 36h and now correctly
 classifies `good-block`.
 
-`freshnessStaleMs()`/`TOGETHER_FRESHNESS_STALE_MS` is UNCHANGED and still governs `/together`'s/
-`/options`'s own freshness metadata — this fix is scoped to `/availability`'s per-date `stale` state
-only; the two concepts (a single request-level freshness signal vs. a per-date, tier-aware state gate)
-were conflated before and are now separated.
+Since #111, `/together`'s coverage state and `/options`'s per-card freshness use this same tier table
+(`sessionStaleMs` in `packages/api/src/index.ts`), so one session gets the same threshold on every route.
 
 **The other half of the fix — `earliestStale` (honest fallback).** Even with tier-aware staleness,
 some dates genuinely fall outside their tier's TTL (a chain backed off, a watch newly added, etc.). For
@@ -419,7 +417,7 @@ framing. Seed data (conceptually):
   array — the response never emits rows past its own advertised horizon); client-side copy for
   anything the user might ask about beyond that is "beyond current cache horizon" (§3.1 first
   sub-case), reasoned from the absence + `horizonDate` rather than from a row.
-- **A session whose freshest `fetched_at` is > `freshnessStaleMs()` old:** that date's state is
+- **A session whose freshest `fetched_at` is older than its tier threshold (§3.2):** that date's state is
   `stale` regardless of its block/sold-held facts (state-selection order takes `stale` before
   `good-block`/`sold-held-now`) — exercises the priority rule.
 

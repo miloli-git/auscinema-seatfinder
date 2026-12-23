@@ -95,8 +95,8 @@ interface Option {
 
 Per-option `freshness.state`: `"not-cached"` is impossible for a row that exists (it came from the
 cache); it is reserved for the whole-response `freshness` object's `coverage` semantics, not per-card.
-Per-card states are only `"fresh"` (session's `fetched_at` age < `TOGETHER_FRESHNESS_STALE_MS`, default
-2h — reuse `freshnessStaleMs()`) or `"stale"` (older). `asOf` = that session's own `fetched_at` (ISO
+Per-card states are only `"fresh"` (session's `fetched_at` age is under its tier's threshold, the
+same table as `/availability`: T0 1.5h / T1 9h / T2 36h by default, #111) or `"stale"` (older). `asOf` = that session's own `fetched_at` (ISO
 UTC instant), NOT the whole-response `freshness.oldestFetchedAt`. Compute per-card so two sessions in
 the same response (one just refreshed, one stale) render honestly on their own cards, independent of
 the top-level `freshness` block (which stays as today: aggregate, for a page-level banner).
