@@ -1,6 +1,9 @@
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { EventCinemasAdapter } from "@auscinema/adapter-event";
 import type { Chain, ChainAdapter, Cinema, Seat, SeatMap, Session, SessionQuery } from "@auscinema/core";
 import {
   createPool,
@@ -613,6 +616,150 @@ test("C5 majority-error chain backoff is recorded without starving another chain
   assert.equal((perChain.event as Record<string, unknown>).backoff, true);
   assert.equal((perChain.hoyts as Record<string, unknown>).backoff, false);
   assert.equal((perChain.hoyts as Record<string, unknown>).refreshed, 2);
+  assert.equal(
+    (perChain.event as Record<string, unknown>).cooldown_until,
+    new Date(nowInstant.getTime() + minutes(30)).toISOString(),
+    "the tripping tick records when the chain may be fetched again",
+  );
+  assert.equal((perChain.hoyts as Record<string, unknown>).cooldown_until, null);
+});
+
+test("#110 C5 cool-down: the tick after a majority-error tick skips that chain and still refreshes a healthy one", { skip: dbSkip }, async () => {
+  const nowInstant = new Date("2026-10-05T00:00:00.000Z");
+  const eventWatch = await insertWatch({ chain: "event", cinemaIds: ["E1"] });
+  const hoytsWatch = await insertWatch({ chain: "hoyts", cinemaIds: ["H1"] });
+  for (const id of ["E1", "E2", "E3"]) {
+    await insertCachedSession({ id, watchId: eventWatch, chain: "event", cinemaId: "E1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+  }
+  await insertCachedSession({ id: "H1", watchId: hoytsWatch, chain: "hoyts", cinemaId: "H1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+  const eventCaptures = { seatMapCalls: [] as string[], queries: [] as SessionQuery[] };
+  const hoytsCaptures = { seatMapCalls: [] as string[], queries: [] as SessionQuery[] };
+  const registry: AdapterRegistry = {
+    event: stubAdapter(
+      "event",
+      [],
+      { E1: new Error("event upstream"), E2: new Error("event upstream"), E3: mapFor("event", "E3") },
+      eventCaptures,
+    ),
+    hoyts: stubAdapter("hoyts", [], { H1: mapFor("hoyts", "H1"), H2: mapFor("hoyts", "H2") }, hoytsCaptures),
+  };
+  const tick = (at: Date) => runRefreshTick({ pool: requirePool(), registry, nowInstant: at, budgetPerChain: 30, concurrency: 2 });
+
+  const tripped = await tick(nowInstant);
+  assert.equal((asRecord(tripped.per_chain).event as Record<string, unknown>).backoff, true);
+  assert.deepEqual(eventCaptures.seatMapCalls.sort(), ["E1", "E2", "E3"]);
+
+  // Next tick at the production cadence: E1/E2 are still due (their fetch failed), H2 is newly due.
+  eventCaptures.seatMapCalls.length = 0;
+  eventCaptures.queries.length = 0;
+  hoytsCaptures.seatMapCalls.length = 0;
+  await insertCachedSession({ id: "H2", watchId: hoytsWatch, chain: "hoyts", cinemaId: "H1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+  const cooled = await tick(new Date(nowInstant.getTime() + minutes(15)));
+
+  assert.deepEqual(eventCaptures.seatMapCalls, [], "a cooling chain gets no seat-map fan-out");
+  assert.deepEqual(eventCaptures.queries, [], "a cooling chain gets no discovery listing either");
+  assert.deepEqual(hoytsCaptures.seatMapCalls, ["H2"], "the healthy chain is not starved");
+  const cooledChains = asRecord(cooled.per_chain);
+  const cooledEvent = cooledChains.event as Record<string, unknown>;
+  assert.equal(cooledEvent.cooling, true);
+  assert.equal(cooledEvent.backoff, false, "backoff stays a per-tick fact: nothing was attempted, so nothing failed");
+  assert.equal(cooledEvent.cooldown_until, new Date(nowInstant.getTime() + minutes(30)).toISOString());
+  assert.equal(cooledEvent.due, 2);
+  assert.equal(cooledEvent.skipped, 2);
+  assert.equal(cooledEvent.refreshed, 0);
+  assert.equal(cooledEvent.errors, 0);
+  assert.equal((cooledChains.hoyts as Record<string, unknown>).refreshed, 1);
+  assert.equal((cooledChains.hoyts as Record<string, unknown>).cooling, false);
+  assert.equal(
+    cooled.sessions_due,
+    cooled.sessions_refreshed + cooled.errors + cooled.sessions_skipped_budget,
+    "the ledger invariant holds on a cooling tick",
+  );
+
+  // Once the cool-down has expired the chain is fetched again at full budget.
+  eventCaptures.seatMapCalls.length = 0;
+  eventCaptures.queries.length = 0;
+  const resumed = await tick(new Date(nowInstant.getTime() + minutes(30)));
+  assert.deepEqual(eventCaptures.seatMapCalls.sort(), ["E1", "E2"]);
+  assert.ok(eventCaptures.queries.length > 0, "discovery resumes with the chain");
+  const resumedEvent = asRecord(resumed.per_chain).event as Record<string, unknown>;
+  assert.equal(resumedEvent.cooling, false);
+  assert.equal(resumedEvent.backoff, true, "still failing, so it trips again");
+  assert.equal(resumedEvent.cooldown_until, new Date(nowInstant.getTime() + minutes(60)).toISOString());
+});
+
+test("#110 C5 cool-down: an unexpired cool-down is carried through ticks where the chain has nothing due", { skip: dbSkip }, async () => {
+  const nowInstant = new Date("2026-10-05T00:00:00.000Z");
+  await insertWatch({ chain: "event", cinemaIds: ["C1"], dateFrom: "2026-10-05", dateTo: "2026-10-05" });
+  let listingDown = true;
+  let listings = 0;
+  const registry: AdapterRegistry = {
+    event: {
+      chain: "event",
+      async listCinemas(): Promise<Cinema[]> {
+        return [];
+      },
+      async listSessions(): Promise<Session[]> {
+        listings++;
+        if (listingDown) throw new Error("event listing upstream down");
+        return [];
+      },
+      async getSeatMap(): Promise<SeatMap> {
+        throw new Error("unused");
+      },
+    },
+  };
+  const tick = (at: Date) => runRefreshTick({ pool: requirePool(), registry, nowInstant: at, budgetPerChain: 30 });
+
+  const tripped = await tick(nowInstant);
+  assert.equal((asRecord(tripped.per_chain).event as Record<string, unknown>).backoff, true);
+  listingDown = false;
+  const listingsPerTick = listings;
+  assert.ok(listingsPerTick > 0);
+
+  const until = new Date(nowInstant.getTime() + minutes(30)).toISOString();
+  for (const offset of [10, 20]) {
+    const row = await tick(new Date(nowInstant.getTime() + minutes(offset)));
+    const event = asRecord(row.per_chain).event as Record<string, unknown>;
+    assert.equal(event.cooling, true, `still cooling at +${offset}min`);
+    assert.equal(event.cooldown_until, until, "expiry is carried forward unchanged, not extended");
+    assert.equal(event.due, 0);
+  }
+  assert.equal(listings, listingsPerTick, "no listing calls while cooling");
+
+  const resumed = await tick(new Date(nowInstant.getTime() + minutes(30)));
+  assert.equal(listings, listingsPerTick * 2, "discovery resumes at expiry");
+  assert.equal(asRecord(resumed.per_chain).event, undefined, "a recovered chain with nothing due leaves no cool-down behind");
+});
+
+test("#110 C5 cool-down: REFRESH_CHAIN_COOLDOWN_MS=0 disables enforcement (ledger-only backoff)", { skip: dbSkip }, async () => {
+  const prev = process.env.REFRESH_CHAIN_COOLDOWN_MS;
+  process.env.REFRESH_CHAIN_COOLDOWN_MS = "0";
+  try {
+    const nowInstant = new Date("2026-10-05T00:00:00.000Z");
+    const watchId = await insertWatch({ chain: "event", cinemaIds: ["E1"] });
+    await insertCachedSession({ id: "E1", watchId, chain: "event", cinemaId: "E1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+    const captures = { seatMapCalls: [] as string[] };
+    const registry: AdapterRegistry = {
+      event: stubAdapter("event", [], { E1: new Error("event upstream") }, captures),
+    };
+
+    const first = await runRefreshTick({ pool: requirePool(), registry, nowInstant, budgetPerChain: 30 });
+    const firstEvent = asRecord(first.per_chain).event as Record<string, unknown>;
+    assert.equal(firstEvent.backoff, true);
+    assert.equal(firstEvent.cooldown_until, null);
+
+    await runRefreshTick({
+      pool: requirePool(),
+      registry,
+      nowInstant: new Date(nowInstant.getTime() + minutes(15)),
+      budgetPerChain: 30,
+    });
+    assert.deepEqual(captures.seatMapCalls, ["E1", "E1"], "the chain is fetched again on the very next tick");
+  } finally {
+    if (prev === undefined) delete process.env.REFRESH_CHAIN_COOLDOWN_MS;
+    else process.env.REFRESH_CHAIN_COOLDOWN_MS = prev;
+  }
 });
 
 test("discovery inserts a new session as due without testing P30.2 tombstones", { skip: dbSkip }, async () => {
@@ -1014,4 +1161,163 @@ test("#92 regression: a stored poster_url is NOT NULLed out by a refresh tick wh
     "https://cdn.eventcinemas.com.au/already-cached-poster.jpg",
     "the session's own due-refresh upsert must not NULL out a poster the DB already had",
   );
+});
+
+// --- #112 adapter retries x #110 cool-down -----------------------------------
+
+/**
+ * A real Event adapter (default fetch path, so the real retry wrapper) over a stubbed
+ * globalThis.fetch. Listings always succeed and are empty; `seating` decides each GetSeating reply.
+ */
+function eventOverStubbedFetch(seating: (sessionId: string) => number): {
+  registry: AdapterRegistry;
+  calls: { seating: string[]; listings: number };
+  restore: () => void;
+} {
+  const original = globalThis.fetch;
+  const seatingBody = readFileSync(
+    fileURLToPath(new URL("../../adapters/event/fixtures/getseating.session-15433720.json", import.meta.url)),
+    "utf8",
+  );
+  const calls = { seating: [] as string[], listings: 0 };
+  globalThis.fetch = (async (input: unknown) => {
+    const url = new URL(String(input));
+    if (!url.pathname.endsWith("/GetSeating")) {
+      calls.listings++;
+      return new Response("{}", { status: 200 });
+    }
+    const sessionId = url.searchParams.get("sessionId") ?? "";
+    calls.seating.push(sessionId);
+    const status = seating(sessionId);
+    return new Response(status === 200 ? seatingBody : "nope", { status });
+  }) as unknown as typeof fetch;
+  return {
+    registry: { event: new EventCinemasAdapter() },
+    calls,
+    restore: () => {
+      globalThis.fetch = original;
+    },
+  };
+}
+
+test("#112 a 429 that clears on retry counts as a refresh and does not start a cool-down", { skip: dbSkip }, async () => {
+  const nowInstant = new Date("2026-10-05T00:00:00.000Z");
+  const watchId = await insertWatch({ chain: "event", cinemaIds: ["E1"] });
+  const ids = ["E1", "E2", "E3"];
+  for (const id of ids) {
+    await insertCachedSession({ id, watchId, chain: "event", cinemaId: "E1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+  }
+  const seen = new Set<string>();
+  const upstream = eventOverStubbedFetch((sessionId) => {
+    if (seen.has(sessionId)) return 200;
+    seen.add(sessionId);
+    return 429;
+  });
+  const lines: string[] = [];
+  try {
+    const row = await runRefreshTick({
+      pool: requirePool(),
+      registry: upstream.registry,
+      nowInstant,
+      budgetPerChain: 30,
+      concurrency: 1,
+      log: (m) => lines.push(m),
+    });
+    assert.deepEqual(upstream.calls.seating, ["E1", "E1", "E2", "E2", "E3", "E3"].sort());
+    assert.equal(row.sessions_refreshed, 3);
+    assert.equal(row.errors, 0);
+    const event = asRecord(row.per_chain).event as Record<string, unknown>;
+    assert.equal(event.backoff, false);
+    assert.equal(event.cooldown_until, null);
+    assert.deepEqual(lines, [], "a recovered fetch is not logged as a failure");
+  } finally {
+    upstream.restore();
+  }
+});
+
+test("#112 exhausted retries are logged per session, trip the cool-down, and a cooling chain gets no retries", { skip: dbSkip }, async () => {
+  const nowInstant = new Date("2026-10-05T00:00:00.000Z");
+  const watchId = await insertWatch({ chain: "event", cinemaIds: ["E1"] });
+  const ids = ["E1", "E2", "E3", "E4", "E5"];
+  for (const id of ids) {
+    await insertCachedSession({ id, watchId, chain: "event", cinemaId: "E1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+  }
+  let status = 429;
+  const upstream = eventOverStubbedFetch(() => status);
+  const lines: string[] = [];
+  const tick = (at: Date) =>
+    runRefreshTick({
+      pool: requirePool(),
+      registry: upstream.registry,
+      nowInstant: at,
+      budgetPerChain: 30,
+      concurrency: 1,
+      log: (m) => lines.push(m),
+    });
+  const reset = () => {
+    upstream.calls.seating.length = 0;
+    upstream.calls.listings = 0;
+    lines.length = 0;
+  };
+  try {
+    const tripped = await tick(nowInstant);
+    // Three sessions spend their full retry budget; after that the adapter stops retrying.
+    assert.equal(upstream.calls.seating.length, 3 * 3 + 2, "retries are capped per call and suspended once the chain is clearly down");
+    assert.equal(tripped.errors, 5, "one error per session, however many attempts it took");
+    const trippedEvent = asRecord(tripped.per_chain).event as Record<string, unknown>;
+    assert.equal(trippedEvent.backoff, true);
+    assert.equal(trippedEvent.cooldown_until, new Date(nowInstant.getTime() + minutes(30)).toISOString());
+    assert.equal(lines.length, 5);
+    for (const id of ids) {
+      const line = lines.find((l) => l.includes(`session=${id} `));
+      assert.ok(line, `a failure line names session ${id}`);
+      assert.match(line, /^refresh seatmap error chain=event session=E\d kind=http status=429: /);
+    }
+
+    reset();
+    const cooled = await tick(new Date(nowInstant.getTime() + minutes(15)));
+    assert.deepEqual(upstream.calls.seating, [], "no seat-map request, first attempt or retry, reaches a cooling chain");
+    assert.equal(upstream.calls.listings, 0, "no listing request either");
+    assert.deepEqual(lines, []);
+    const cooledEvent = asRecord(cooled.per_chain).event as Record<string, unknown>;
+    assert.equal(cooledEvent.cooling, true);
+    assert.equal(cooledEvent.skipped, 5);
+
+    // Cool-down expired, seat maps still throttled. The successful listing re-arms retries, so
+    // the tick pays the same bounded cost again (6 extra requests) before retries are suspended.
+    reset();
+    const stillDown = await tick(new Date(nowInstant.getTime() + minutes(30)));
+    assert.equal(upstream.calls.seating.length, 3 * 3 + 2);
+    assert.equal(stillDown.errors, 5);
+    assert.equal((asRecord(stillDown.per_chain).event as Record<string, unknown>).backoff, true);
+
+    // Upstream recovers while cooling; the first tick after expiry refreshes everything.
+    reset();
+    status = 200;
+    const recovered = await tick(new Date(nowInstant.getTime() + minutes(60)));
+    assert.deepEqual([...upstream.calls.seating].sort(), ids);
+    assert.equal(recovered.sessions_refreshed, 5);
+    assert.equal(recovered.errors, 0);
+    const recoveredEvent = asRecord(recovered.per_chain).event as Record<string, unknown>;
+    assert.equal(recoveredEvent.backoff, false);
+    assert.equal(recoveredEvent.cooldown_until, null);
+    assert.deepEqual(lines, []);
+  } finally {
+    upstream.restore();
+  }
+});
+
+test("#112 a non-upstream seat-map failure is logged as kind=internal with its session id", { skip: dbSkip }, async () => {
+  const nowInstant = new Date("2026-10-05T00:00:00.000Z");
+  const watchId = await insertWatch({ chain: "event", cinemaIds: ["E1"] });
+  await insertCachedSession({ id: "E1", watchId, chain: "event", cinemaId: "E1", fetchedAt: beforeInstant(nowInstant, hours(3)) });
+  const lines: string[] = [];
+  await runRefreshTick({
+    pool: requirePool(),
+    registry: { event: stubAdapter("event", [], { E1: new Error("boom") }) },
+    nowInstant,
+    budgetPerChain: 30,
+    log: (m) => lines.push(m),
+  });
+  assert.deepEqual(lines, ["refresh seatmap error chain=event session=E1 kind=internal: boom"]);
 });
