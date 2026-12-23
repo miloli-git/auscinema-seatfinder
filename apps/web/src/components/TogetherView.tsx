@@ -354,6 +354,8 @@ export function TogetherView() {
 
       {drill && drillResults.length > 0 && (
         <TogetherDrillIn
+          // A new cell must not keep the last cell's confirmed session and booking link.
+          key={`${drill.cinemaId}|${drill.date}`}
           cinemaName={drill.cinemaName}
           date={drill.date}
           results={drillResults}

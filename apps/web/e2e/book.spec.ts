@@ -89,12 +89,8 @@ test.describe("Movies to Book", () => {
   });
 });
 
-test("Seats together on a phone: Book is on screen once the block is confirmed", async ({
-  page,
-  baseURL,
-}) => {
-  await page.setViewportSize(PHONE);
-  await installRoutes(page, baseURL!);
+async function scanTogether(page: Page, baseURL: string): Promise<void> {
+  await installRoutes(page, baseURL);
   await page.route("**/catalog*", (route) => route.fulfill({ json: together.catalogResponse() }));
   await page.route("**/together*", (route) => route.fulfill({ json: together.togetherResponse(74) }));
   await page.route("**/seatmap*", (route) => route.fulfill({ json: together.seatmapResponse() }));
@@ -103,14 +99,57 @@ test("Seats together on a phone: Book is on screen once the block is confirmed",
   await page.getByRole("tab", { name: "Seats together" }).click();
   await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: "Supergirl" });
   await page.getByRole("button", { name: "Scan" }).click();
-  await page.locator('td[data-cinema="A"][data-date="2099-06-27"] button').click();
+}
+
+const openCell = (page: Page, cinema: string, date: string): Promise<void> =>
+  page.locator(`td[data-cinema="${cinema}"][data-date="${date}"] button`).click();
+
+test("Seats together on a phone: Book is on screen once the block is confirmed", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize(PHONE);
+  await scanTogether(page, baseURL!);
+  await openCell(page, "A", "2099-06-27");
   await expect(page.locator(".stickybook")).toHaveCount(0);
   await page.locator("[data-session-row]").click();
 
   const book = page.locator(".stickybook").getByRole("link", { name: "Book on Event Cinemas" });
   await expect(book).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".stickybook .lbl")).toHaveText("Sat 27 Jun · 7:30 PM IMAX Sydney");
   await expectBookOpens(page, book, "https://chain.example.test/book/A-27-imax");
 });
+
+for (const [name, size, scope] of [
+  ["phone 390px", PHONE, ".stickybook"],
+  ["desktop 1440px", DESKTOP, ".drillin__confirm-head"],
+] as const) {
+  test(`Seats together, ${name}: another cell never keeps the last cell's Book`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize(size);
+    await scanTogether(page, baseURL!);
+    const book = page.locator(scope).getByRole("link", { name: /^Book on/ });
+    const anyBook = page.locator('a[href^="https://chain.example.test/"]');
+
+    await openCell(page, "A", "2099-06-27");
+    await page.locator("[data-session-row]").click();
+    await expect(book).toHaveAttribute("href", /A-27-imax$/);
+
+    for (const [cinema, date, id, label] of [
+      ["A", "2099-06-29", "A-29-std", "Mon 29 Jun · 2:00 PM IMAX Sydney"],
+      ["B", "2099-06-28", "B-28-imax", "Sun 28 Jun · 7:00 PM Event George St"],
+    ] as const) {
+      await openCell(page, cinema, date);
+      await expect(page.getByRole("dialog")).toContainText(date);
+      await expect(anyBook).toHaveCount(0);
+      await page.locator("[data-session-row]").click();
+      await expect(page.locator(".stickybook .lbl")).toHaveText(label);
+      await expectBookOpens(page, book, `https://chain.example.test/book/${id}`);
+    }
+  });
+}
 
 for (const [name, size, bar] of [
   ["phone 390px: the bottom bar", PHONE, ".stickybook"],

@@ -150,10 +150,10 @@ export function TogetherDrillIn({
                 label={
                   <>
                     <b>
-                      {formatShortDate(date)} ·{" "}
+                      {formatShortDate(confirm.result.session.startTime.slice(0, 10))} ·{" "}
                       {formatTime(normalizeTogetherSession(confirm.result.session).startTime)}
                     </b>{" "}
-                    {cinemaName}
+                    {confirm.result.session.cinemaName.trim() || cinemaName}
                   </>
                 }
                 cta={`Book on ${chainLabel(confirm.result.session.chain)}`}
