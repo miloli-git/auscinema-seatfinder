@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QueryForm, DEFAULTS, type FormValues } from "./components/QueryForm";
 import { SessionCard } from "./components/SessionCard";
 import { SeatMapView } from "./components/SeatMapView";
+import { StickyBook } from "./components/StickyBook";
 import { TogetherView } from "./components/TogetherView";
 import { MovieFirstView } from "./movies/MovieFirstView";
 import { fetchBest, fetchSeatMap, type ScoringParams, API_BASE } from "./api";
@@ -302,14 +303,15 @@ export function App() {
       )}
 
       {sel && (
-        <div className="stickybook stickybook--on">
-          <span className="lbl">
-            Best seat <b>{selectedRanked?.bestScore}</b> · {formatTime(sel.startTime)}
-          </span>
-          <a className="btn btn--primary" href={sel.bookingUrl} target="_blank" rel="noopener noreferrer">
-            Book ↗
-          </a>
-        </div>
+        <StickyBook
+          bookingUrl={sel.bookingUrl}
+          label={
+            <>
+              Best seat <b>{selectedRanked?.bestScore}</b> · {formatTime(sel.startTime)}
+            </>
+          }
+          cta="Book"
+        />
       )}
         </>
       )}

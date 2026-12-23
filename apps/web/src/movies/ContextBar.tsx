@@ -25,11 +25,8 @@ interface Props {
  * tap to results. Plan-group mode reveals per-day STEPPERS (small integers, never a slider) — one
  * per day that actually has a screening in the current option list.
  *
- * Honesty constraint (contract §1.2): /options takes exactly one scalar `party`. The per-day
- * steppers are UI state only; the day-varying headcounts feed a single derived party value (this
- * build uses the contract's own recommendation — max of the entered per-day counts, since that is
- * the binding constraint for "most together"). No per-day server-side ranking is implied anywhere
- * in this bar's copy.
+ * /options takes exactly one `party`, so MovieFirstView sends one call per distinct headcount and
+ * keeps each day's options from the call made with that day's own count (see groupOptions.ts).
  */
 export function ContextBar({
   groupMode,
@@ -102,8 +99,7 @@ export function ContextBar({
             ))}
           </div>
           <p className="hint">
-            We use the largest day&rsquo;s headcount as the group size for ranking — the option list
-            can&rsquo;t yet judge each day&rsquo;s turnout separately.
+            Each day&rsquo;s options are ranked for that day&rsquo;s own headcount.
           </p>
           <MinScoreControl value={minScore} onMinScoreChange={onMinScoreChange} />
         </div>

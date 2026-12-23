@@ -75,7 +75,7 @@ npm run build        # build --workspaces --if-present (tsc -b per package)
 npm run lint         # ESLint across the monorepo, warnings fail
 npm test             # test --workspaces --if-present (node --test, offline fixtures)
 npm run typecheck    # tsc -b across the repo
-npm run test:e2e -w @auscinema/web  # route-mocked browser acceptance tests
+npm run test:e2e -w @auscinema/web  # route-mocked browser tests (PW_PORT changes the port, default 4173)
 npm run smoke        # optional: live end-to-end check across all four chains (not CI)
 ```
 

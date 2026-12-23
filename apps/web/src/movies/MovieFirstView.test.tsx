@@ -288,6 +288,8 @@ describe("MovieFirstView", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Plan group" }));
 
     expect(screen.getByText(/how many likely each day/i)).toBeInTheDocument();
+    expect(screen.getByText(/ranked for that day.s own headcount/i)).toBeInTheDocument();
+    expect(screen.queryByText(/largest day/i)).toBeNull();
     expect(screen.queryByText(/optimi[sz]ing for each day/i)).toBeNull();
   });
 
@@ -302,8 +304,10 @@ describe("MovieFirstView", () => {
     const card = await screen.findByText(/Event George St/);
     fireEvent.click(card.closest("button")!);
 
-    const bookLink = await screen.findByRole("link", { name: /Book on Event Cinemas/i });
-    expect(bookLink).toHaveAttribute("href", "https://book.test/x");
+    // jsdom applies no CSS, so both the hero button and the phone bar are found here.
+    const bookLinks = await screen.findAllByRole("link", { name: /Book on Event Cinemas/i });
+    expect(bookLinks).toHaveLength(2);
+    for (const link of bookLinks) expect(link).toHaveAttribute("href", "https://book.test/x");
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(/Tue 21 Jul/);
   });
 

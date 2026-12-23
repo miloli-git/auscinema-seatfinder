@@ -36,3 +36,37 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+
+  # Route-mocked browser tests: no API, no database, no cinema chain.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -w @auscinema/web
+
+  # The built images behind Caddy with a seeded database. The api container has no route to the internet.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE: >-
+        docker compose -p seatfinder-ci --env-file deploy/ci/stack.env
+        -f deploy/docker-compose.yml -f deploy/ci/docker-compose.ci.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Name the services: a bare `up` also starts `refresh`, which calls the real chains.
+      - run: $COMPOSE up -d --build db migrate api web
+      - run: $COMPOSE exec -T db psql -v ON_ERROR_STOP=1 -U seatfinder -d seatfinder < deploy/ci/seed.sql
+      - run: node scripts/check-stack.mjs http://localhost:8080
+      - if: failure()
+        run: $COMPOSE logs --no-color

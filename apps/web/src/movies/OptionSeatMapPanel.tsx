@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SCORING, fetchSeatMap as apiFetchSeatMap, type ScoringParams } from "../api";
 import { findAdjacentBlocks, type BlockSeat } from "../blocks";
 import { SeatMapView } from "../components/SeatMapView";
+import { StickyBook } from "../components/StickyBook";
 import { chainLabel, formatShortDate, formatTime } from "../format";
 import type { ScoredSeatMap } from "../types";
 import { fetchAvailability as apiFetchAvailability, type AvailabilityQuery } from "./api";
@@ -178,6 +179,19 @@ export function OptionSeatMapPanel({
       {availability.status === "ready" && (
         <DateAvailabilityStrip availability={availability.data} onSelectDate={onSelectDate} />
       )}
+      <StickyBook
+        bookingUrl={option.bookingUrl}
+        label={
+          <>
+            <b>
+              {formatShortDate(option.date)} · {formatTime(option.startsAt)}
+            </b>{" "}
+            {displayCinemaName(option)}
+          </>
+        }
+        cta={`Book on ${chainLabel(option.chain)}`}
+        stacked
+      />
     </section>
   );
 }
