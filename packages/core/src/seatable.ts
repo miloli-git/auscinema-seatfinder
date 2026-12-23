@@ -4,9 +4,9 @@
  * occupy here").
  *
  * A seat counts toward sellable capacity if it's a real seat the public could occupy: available,
- * sold, OR unavailable. Event releases far-future houses in waves and maps both taken AND
- * not-yet-released seats to `unavailable` (its raw "Sold" status is rare for advance sales), so
- * counting only available+sold would treat a barely-released house as empty (the soldPct=0 bug).
+ * sold, OR unavailable. Event releases far-future houses in waves and its held or
+ * not-yet-released seats map to `unavailable` (only `Booked` and `Sold` map to `sold`), so counting
+ * only available+sold would undercount a barely-released house (the soldPct=0 bug).
  * Spacers and companion/special allocations are structural/non-general-sale and excluded.
  */
 import type { SeatStatus } from "./types.js";

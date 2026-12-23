@@ -488,3 +488,26 @@ test("/cinemas -> 200 + array of cinemas; unknown chain -> 400", async () => {
   const missing = await server.inject({ method: "GET", url: "/cinemas" });
   assert.equal(missing.statusCode, 400);
 });
+
+test("/best counts free seats in the seat map, not in the listing feed (#122)", async () => {
+  const sessions = [makeSession("mapped", "event", 999), makeSession("empty-map", "event", 204)];
+  const adapter = fakeAdapter({
+    sessions,
+    getSeatMap: async (id) => {
+      const map = tinySeatMap(id, "event");
+      return id === "empty-map" ? { ...map, seats: [] } : map;
+    },
+  });
+  const server = buildServer({ adapters: { event: adapter }, logger: false });
+
+  const res = await server.inject({
+    method: "GET",
+    url: "/best?chain=event&movieId=m1&cinemaIds=c1&date=2026-07-21",
+  });
+  const body = res.json() as { sessions: Array<{ session: { id: string; seatsAvailable?: number } }> };
+  const free = new Map(body.sessions.map((s) => [s.session.id, s.session.seatsAvailable]));
+  const expected = tinySeatMap("mapped", "event").seats.filter((s) => s.status === "available").length;
+  assert.equal(free.get("mapped"), expected);
+  assert.equal(free.get("empty-map"), undefined, "an empty map is unknown, not 0 free");
+  assert.equal(sessions[0]!.seatsAvailable, 999, "the shared listing object is not changed");
+});

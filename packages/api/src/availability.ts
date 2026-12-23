@@ -30,7 +30,8 @@ export interface AvailabilitySessionRow {
   startTime: string;
   /** sessions.total_seats — sellable capacity (#47b). NULL pre-migration/not-yet-refreshed (§4.3). */
   totalSeats: number | null;
-  /** sessions.seats_available. */
+  /** sessions.seats_available: the listing feed's own count. It disagrees with the seat map, so it
+   *  never feeds soldHeldPct. */
   availableSeats: number | null;
   /** ISO UTC fetched_at. */
   fetchedAt: string;
@@ -113,7 +114,7 @@ function utcMidnight(value: string): number {
 
 /** Whole UTC-midnight day diff from `today` to `date`, clamped >= 0 — same contract as leadtime.ts's
  *  internal (module-private) `leadDays`. */
-function leadDaysFrom(today: string, date: string): number {
+export function leadDaysFrom(today: string, date: string): number {
   const diff = Math.round((utcMidnight(date) - utcMidnight(today)) / MS_PER_DAY);
   return diff > 0 ? diff : 0;
 }
@@ -143,8 +144,12 @@ export function buildAvailabilityDates(
 ): AvailabilityDatesResult {
   const { party, minScore, today, rangeEnd, staleMsByTier, soldHeldThresholdPct, now } = opts;
 
+  // session_seats holds every available seat in the map total_seats was counted from, so its size is
+  // the free count; no rows with a real total means a full house.
+  const freeSeats = (sessionId: string): number => seatsBySession.get(sessionId)?.length ?? 0;
+
   // Step 3: one SessionAvailability per session, exactly as /together builds its blocks — reusing
-  // findAdjacentBlocks, not reimplementing it. totalSeats/availableSeats default to 0 when NULL
+  // findAdjacentBlocks, not reimplementing it. totalSeats defaults to 0 when NULL
   // (pre-migration rows) purely for core's own (unused-by-us) per-session soldPct field — this
   // module's OWN soldHeldPct (§4.3) is computed below directly from the raw nullable columns, so
   // "unknown capacity" is never silently coerced to a fabricated 0 in the response.
@@ -153,7 +158,7 @@ export function buildAvailabilityDates(
     date: row.date,
     startTime: row.startTime,
     totalSeats: row.totalSeats ?? 0,
-    availableSeats: row.availableSeats ?? 0,
+    availableSeats: freeSeats(row.id),
     blocks: findAdjacentBlocks(seatsBySession.get(row.id) ?? [], { minScore, size: party }),
   }));
 
@@ -187,7 +192,6 @@ export function buildAvailabilityDates(
     let asOf: string | null = null;
     let totalSum = 0;
     let takenSum = 0;
-    let haveCapacity = false;
     let hasQualifying = false;
     let bestBlockScore: number | null = null;
 
@@ -202,23 +206,18 @@ export function buildAvailabilityDates(
         if (score !== null && (bestBlockScore === null || score > bestBlockScore)) bestBlockScore = score;
       }
 
-      // §4.3: aggregate only over sessions that HAVE total_seats — partial-data-friendly, not a
-      // whole-date drop to null just because one session in the mix lacks capacity data.
-      if (raw.totalSeats !== null && raw.totalSeats !== undefined) {
-        haveCapacity = true;
+      // §4.3: aggregate only over sessions with a usable total. One with none, or 0 (an empty seat
+      // map), is unknown and must not move the date's figure either way.
+      if (raw.totalSeats !== null && raw.totalSeats > 0) {
         totalSum += raw.totalSeats;
-        takenSum += raw.totalSeats - (raw.availableSeats ?? 0);
+        takenSum += raw.totalSeats - freeSeats(raw.id);
       }
     }
 
-    // §4.3: null (never a fabricated 0) when no session that date has total_seats, or the summed
-    // capacity is <= 0 (defensive, mirrors leadtime.ts's own soldPct() contract).
-    // 47c fix #12: clamp to [0, 100] — a live incident showed -3% sold/held (availableSeats can
-    // exceed totalSeats across mixed-freshness rows within the same date, going negative before
-    // clamping; over-100 is symmetrically guarded even though it hasn't been observed live). A
-    // negative/over-100 percentage reads as broken math, not an honest data state.
+    // §4.3: null (never a fabricated 0) when no session that date has a usable total. Clamped so
+    // inconsistent rows can never show a negative or over-100 percentage.
     const soldHeldPct =
-      haveCapacity && totalSum > 0
+      totalSum > 0
         ? Math.max(0, Math.min(100, Math.round((100 * takenSum) / totalSum)))
         : null;
 

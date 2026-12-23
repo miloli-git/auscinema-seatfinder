@@ -51,6 +51,11 @@ function seats(cols: Array<{ col: number; score: number; row?: number }>): Block
   return cols.map((c, i) => ({ id: `s${i}`, rowLabel: "A", row: c.row ?? 1, col: c.col, score: c.score }));
 }
 
+/** `count` free seats that can never form a block, so a map's free seats agree with its seeded count. */
+function filler(count: number): BlockSeat[] {
+  return Array.from({ length: count }, (_, i) => ({ id: `filler${i}`, rowLabel: "Z", row: 99, col: i, score: 0 }));
+}
+
 describe("buildAvailabilityDates — §8 contract integration fixture (pure, no DB)", () => {
   // Mirrors docs/47b-contract.md §8 exactly: today=2026-07-14, party=3, minScore=74.
   const sessions: AvailabilitySessionRow[] = [
@@ -73,11 +78,11 @@ describe("buildAvailabilityDates — §8 contract integration fixture (pure, no 
 
   const seatsBySession = new Map<string, BlockSeat[]>([
     // s-today: 8 isolated (non-adjacent) available seats, no run of 3.
-    ["s-today", seats([{ col: 1, score: 90 }, { col: 3, score: 90 }, { col: 5, score: 90 }, { col: 7, score: 90 }])],
+    ["s-today", seats([{ col: 1, score: 90 }, { col: 3, score: 90 }, { col: 5, score: 90 }, { col: 7, score: 90 }]).concat(filler(4))],
     // s-jul16-event: a qualifying contiguous run of 3, avgScore 91.
-    ["s-jul16-event", seats([{ col: 1, score: 90 }, { col: 2, score: 91 }, { col: 3, score: 92 }])],
+    ["s-jul16-event", seats([{ col: 1, score: 90 }, { col: 2, score: 91 }, { col: 3, score: 92 }]).concat(filler(113))],
     // s-jul16-village: only 2 in-zone seats, not adjacent to a 3rd -> no qualifying block.
-    ["s-jul16-village", seats([{ col: 1, score: 80 }, { col: 2, score: 80 }])],
+    ["s-jul16-village", seats([{ col: 1, score: 80 }, { col: 2, score: 80 }]).concat(filler(8))],
     // s-jul17: no seats at all.
     ["s-jul17", []],
     // s-stale: a qualifying run of 3, but its date is stale -> must not surface as good-block.
@@ -171,7 +176,7 @@ describe("buildAvailabilityDates — threshold boundary exactness", () => {
     const sessions: AvailabilitySessionRow[] = [
       row({ id: "s1", date: "2026-07-14", totalSeats: 100, availableSeats: 100 - pct, fetchedAt: "2026-07-14T01:00:00.000Z" }),
     ];
-    const seatsBySession = new Map<string, BlockSeat[]>([["s1", []]]); // no qualifying block
+    const seatsBySession = new Map<string, BlockSeat[]>([["s1", filler(100 - pct)]]); // no qualifying block
     const { dates } = buildAvailabilityDates(sessions, seatsBySession, {
       ...DEFAULT_OPTS,
       rangeEnd: "2026-07-14",
@@ -196,7 +201,7 @@ describe("buildAvailabilityDates — 47c fix #12: soldHeldPct clamps to [0, 100]
     const sessions: AvailabilitySessionRow[] = [
       row({ id: "s-over", date: "2026-07-14", totalSeats: 50, availableSeats: 80, fetchedAt: "2026-07-14T01:00:00.000Z" }),
     ];
-    const seatsBySession = new Map<string, BlockSeat[]>([["s-over", []]]);
+    const seatsBySession = new Map<string, BlockSeat[]>([["s-over", filler(80)]]);
     const { dates } = buildAvailabilityDates(sessions, seatsBySession, {
       ...DEFAULT_OPTS,
       rangeEnd: "2026-07-14",
@@ -340,8 +345,8 @@ describe("fixture parity: buildAvailabilityDates agrees with buildLeadTimeReport
     row({ id: "b", date: "2026-07-05", totalSeats: 100, availableSeats: 90, fetchedAt: "2026-07-01T00:00:00.000Z" }),
   ];
   const seatsBySession = new Map<string, BlockSeat[]>([
-    ["a", seats([{ col: 1, score: 80 }, { col: 2, score: 82 }])], // qualifying pair, avg 81
-    ["b", seats([{ col: 1, score: 50 }])], // below minScore -> no qualifying pair
+    ["a", seats([{ col: 1, score: 80 }, { col: 2, score: 82 }]).concat(filler(48))], // qualifying pair, avg 81
+    ["b", seats([{ col: 1, score: 50 }]).concat(filler(89))], // below minScore -> no qualifying pair
   ]);
 
   test("earliest/earliestLeadDays and per-session qualification match core's own report", () => {
@@ -620,6 +625,7 @@ test(
       { seatId: "t1", col: 1, score: 90 },
       { seatId: "t2", col: 3, score: 90 },
       { seatId: "t3", col: 5, score: 90 },
+      ...[7, 9, 11, 13, 15].map((col) => ({ seatId: `t-col${col}`, col, score: 90 })),
     ]);
 
     // T+2: Event IMAX qualifying party-3 block avgScore 91, soldHeldPct 42 -> good-block.

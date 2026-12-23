@@ -224,6 +224,7 @@ function mapStatus(status: unknown): SeatStatus {
     case "Available":
       return "available";
     case "Sold":
+    case "Booked": // what the live API sends for a taken seat
       return "sold";
     case "Spacer":
       return "spacer";

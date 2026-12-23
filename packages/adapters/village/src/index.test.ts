@@ -52,7 +52,7 @@ test("listSessions: parses Algolia hits, composites the id, normalises time + al
   assert.equal(s.movieName, "Backrooms");
   assert.equal(s.cinemaId, "272");
   assert.equal(s.cinemaName, "Airport West");
-  assert.equal(s.startTime, "2026-06-24T16:00:00+10:00"); // microseconds stripped, offset kept
+  assert.equal(s.startTime, "2026-06-24T16:00:00"); // #133: wall time, microseconds and offset dropped
   assert.equal(s.format.kind, "standard");
   assert.equal(s.seatsAvailable, 114);
   assert.equal(s.seatAllocation, false);

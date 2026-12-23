@@ -33,7 +33,7 @@ export interface SessionAvailability {
   date: string;        // business date "YYYY-MM-DD"
   startTime: string;   // local wall time "YYYY-MM-DDTHH:MM"
   totalSeats: number;      // sellable capacity = available + taken; EXCLUDES spacers/structural.
-                           // (Event CLI counts available+sold+unavailable — Event maps sold/held → "unavailable".)
+                           // (Event CLI counts available+sold+unavailable — Event's held or unreleased seats → "unavailable".)
   availableSeats: number;  // currently available
   blocks: SeatBlock[];     // findAdjacentBlocks output for (party, minScore), best-first; MAY be empty
 }
