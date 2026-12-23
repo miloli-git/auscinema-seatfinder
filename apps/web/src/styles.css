@@ -961,8 +961,24 @@ input[type="checkbox"] {
   .stickybook--on {
     display: flex;
   }
+  /* "Book on Event Cinemas" leaves no room beside it at 360px, so the session gets its own line. */
+  .stickybook--stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+  }
+  .stickybook--stacked .lbl {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .stickybook--stacked .btn {
+    margin-left: 0;
+    justify-content: center;
+    text-align: center;
+  }
   .app {
-    padding-bottom: 84px;
+    padding-bottom: 112px;
   }
 }
 

@@ -1,0 +1,11 @@
+# Overlay for the CI stack check. The api, db and migrate containers sit on an internal network
+# with no route out, so nothing in this stack can reach a cinema chain even by mistake.
+networks:
+  default:
+    internal: true
+  published: {}
+
+services:
+  web:
+    # Docker does not publish ports from an internal network, so web alone gets a second one.
+    networks: [default, published]

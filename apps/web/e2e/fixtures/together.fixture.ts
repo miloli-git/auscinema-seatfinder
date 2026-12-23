@@ -66,7 +66,7 @@ function mkSession(
     format: "Standard",
     screen: null,
     seatsAvailable: 120,
-    bookingUrl: `https://example.test/book/${over.id}`,
+    bookingUrl: `https://chain.example.test/book/${over.id}`,
     seatAllocation: true,
     ...over,
   };

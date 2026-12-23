@@ -4,7 +4,8 @@ import { normalizeTogetherSession } from "../together/normalize";
 import type { ScoredSeatMap, SeatBlock } from "../types";
 import { DEFAULT_SCORING, fetchSeatMap as apiFetchSeatMap, type ScoringParams } from "../api";
 import { SeatMapView } from "./SeatMapView";
-import { chainLabel, formatLabel, formatTime, formatInstantSydney } from "../format";
+import { StickyBook } from "./StickyBook";
+import { chainLabel, formatLabel, formatShortDate, formatTime, formatInstantSydney } from "../format";
 
 type SeatMapFetcher = (
   chain: string,
@@ -143,6 +144,20 @@ export function TogetherDrillIn({
                 map={confirm.map}
                 topN={topN}
                 highlightSeatIds={confirm.block.seatIds}
+              />
+              <StickyBook
+                bookingUrl={confirm.result.session.bookingUrl}
+                label={
+                  <>
+                    <b>
+                      {formatShortDate(date)} ·{" "}
+                      {formatTime(normalizeTogetherSession(confirm.result.session).startTime)}
+                    </b>{" "}
+                    {cinemaName}
+                  </>
+                }
+                cta={`Book on ${chainLabel(confirm.result.session.chain)}`}
+                stacked
               />
             </>
           )}

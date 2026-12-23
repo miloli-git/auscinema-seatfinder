@@ -13,6 +13,10 @@ import { defineConfig, devices } from "@playwright/test";
 // app calls are intercepted in-browser via page.route (no real API/pg needed —
 // the preview proxy target being down is irrelevant because requests are fulfilled
 // before they reach it).
+// PW_PORT lets two checkouts run at once without testing each other's build.
+const PORT = Number(process.env.PW_PORT) || 4173;
+const BASE_URL = `http://localhost:${PORT}`;
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -20,7 +24,7 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:4173",
+    baseURL: BASE_URL,
     trace: "on-first-retry",
   },
   projects: [
@@ -30,8 +34,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run build && npm run preview",
-    url: "http://localhost:4173",
+    // strictPort: a busy port must fail, not move the preview somewhere the tests never look.
+    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
