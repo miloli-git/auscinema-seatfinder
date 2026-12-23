@@ -213,7 +213,7 @@ function addDays(date: string, n: number): string {
 function buildAvailabilityDateRow(date: string): AvailabilityDate {
   const leadDays = leadDaysFromToday(date);
   if (date === AVAILABILITY_TODAY) {
-    // total_seats=120, seats_available=8, no qualifying block -> soldHeldPct 93, which is
+    // total_seats=120, 8 free seats, no qualifying block -> soldHeldPct 93, which is
     // >= AVAILABILITY_SOLD_HELD_THRESHOLD_PCT (90) -> resolves to sold-held-now over
     // no-qualifying-block per the state-selection order (§3) -- the threshold-boundary case.
     return {

@@ -20,6 +20,7 @@ import {
   findAdjacentBlocks,
   classifyFormat,
   computeFitTier,
+  isSeatable,
   UpstreamError,
   resolveStaleMargin,
   resolveTierTtlMs,
@@ -672,9 +673,13 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
       try {
         const map = await adapter.getSeatMap(session.id, { preview: true });
         const ranked = rankSeats(map, pref);
+        // The page prints this as "N free"; the listing feed's count disagrees with the map shown.
+        const seatable = map.seats.filter((s) => isSeatable(s.status));
+        const seatsAvailable =
+          seatable.length > 0 ? seatable.filter((s) => s.status === "available").length : undefined;
         return {
           scored: {
-            session,
+            session: { ...session, seatsAvailable },
             bestScore: bestSeatScore(map, pref),
             bookingUrl: session.bookingUrl,
             topSeats: ranked.slice(0, topN),

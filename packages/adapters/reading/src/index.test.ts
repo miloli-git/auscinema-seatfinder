@@ -196,7 +196,7 @@ test("listSessions: filters per-cinema feed by movieId(ScheduledFilmId) + date, 
   assert.equal(first.cinemaId, "belmont");
   // #67: cinemaName resolved from listCinemas() (fixture: "belmont" -> "Belmont"), no longer blank.
   assert.equal(first.cinemaName, "Belmont");
-  assert.equal(first.startTime, "2026-06-25T10:00:00+08:00");
+  assert.equal(first.startTime, "2026-06-25T10:00:00"); // #133: wall time, offset dropped
   assert.equal(first.format.kind, "standard");
   assert.equal(first.seatsAvailable, 304);
   assert.equal(first.seatAllocation, true);
@@ -392,4 +392,75 @@ test("#112 default fetch: a 429 is retried, a 404 fails fast", async () => {
     );
     assert.deepEqual(statuses, [404]);
   });
+});
+
+/** The Belmont listing with its first showtime (session 190222) replaced by `dateTime`. */
+function adapterWithFirstShowtime(dateTime: string): ReadingAdapter {
+  const fetchJson: FetchJson = async (url) => {
+    if (url.includes("/settings/")) return loadFixture("settings.json");
+    if (url.includes("getcinemas")) return loadFixture("cinemas.json");
+    if (url.includes("films")) {
+      const text = JSON.stringify(loadFixture("sessions.belmont.json"));
+      return JSON.parse(text.replaceAll("2026-06-25T10:00:00+08:00", dateTime));
+    }
+    throw new Error(`no fixture for url: ${url}`);
+  };
+  return new ReadingAdapter({ fetchJson });
+}
+
+const BELMONT_QUERY = { movieId: "HO00004380", cinemaIds: ["belmont"], date: "2026-06-25" };
+
+test("#133 listSessions: startTime is the listed wall time for every Australian offset", async () => {
+  for (const [listed, expected] of [
+    ["2026-06-25T10:00:00+11:00", "2026-06-25T10:00:00"],
+    ["2026-06-25T10:00:00+10:00", "2026-06-25T10:00:00"],
+    ["2026-06-25T10:00:00+09:30", "2026-06-25T10:00:00"],
+    ["2026-06-25T00:20:00+10:00", "2026-06-25T00:20:00"],
+    ["2026-06-25T23:45:00+08:00", "2026-06-25T23:45:00"],
+    ["2026-06-25T10:00:00", "2026-06-25T10:00:00"],
+  ] as const) {
+    const sessions = await adapterWithFirstShowtime(listed).listSessions(BELMONT_QUERY);
+    assert.equal(sessions.find((s) => s.id === "belmont|190222|Standard|1")?.startTime, expected, listed);
+  }
+});
+
+test("#133 listSessions: startTime does not depend on the machine's time zone", async (t) => {
+  const original = process.env.TZ;
+  t.after(() => {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  });
+  for (const tz of ["UTC", "Australia/Sydney", "America/Los_Angeles"]) {
+    process.env.TZ = tz;
+    const [first] = await adapterWithFirstShowtime("2026-06-25T10:00:00+11:00").listSessions(BELMONT_QUERY);
+    assert.equal(first?.startTime, "2026-06-25T10:00:00", tz);
+  }
+});
+
+test("#133 a listed session still finds its own date and seat map", async () => {
+  const bodies: unknown[] = [];
+  const fetchJson: FetchJson = async (url, init) => {
+    if (url.includes("/settings/")) return loadFixture("settings.json");
+    if (url.includes("getcinemas")) return loadFixture("cinemas.json");
+    if (url.includes("films")) return loadFixture("sessions.belmont.json");
+    if (url.includes("tickettypes")) {
+      bodies.push(init?.body);
+      return loadFixture("seats.belmont-190163.json");
+    }
+    throw new Error(`no fixture for url: ${url}`);
+  };
+  const adapter = new ReadingAdapter({ fetchJson });
+
+  assert.deepEqual(await adapter.listSessions({ ...BELMONT_QUERY, date: "2026-06-24" }), []);
+  const sessions = await adapter.listSessions(BELMONT_QUERY);
+  const gold = sessions.find((s) => s.format.raw === "Gold");
+  assert.ok(gold);
+  const map = await adapter.getSeatMap(gold.id);
+
+  assert.equal(map.seats.filter((s) => s.status === "available").length, 105); // "Empty" cells in the fixture
+  const [body] = bodies as Array<Record<string, unknown>>;
+  assert.equal(body?.cinemaId, "belmont");
+  assert.equal(body?.sessionId, "190482");
+  assert.equal(body?.screenType, "Gold");
+  assert.equal(body?.reservedSeating, 1);
 });

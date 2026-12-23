@@ -29,7 +29,9 @@ GET /Ticketing/Order/GetSeating?sessionId={id}
 - Response: `Data.Seats.Rows[]` (each `{RowName, Seats:[...]}`) and `Data.Areas[]`.
 - Seat object: `SeatId`, `SeatName` (e.g. "A1"), `Status`, `AreaId`, optional
   `CoupleSeat`, `IsPlatinum`, `Wheelchair`, `RelatedSeats[]`.
-- **Status** values seen: `Available`, `Sold`, `Spacer` (aisle/gap - drop), `Companion`, `Special`.
+- **Status** values seen: `Available`, `Booked`, `Sold`, `Spacer` (aisle/gap - drop), `Companion`,
+  `Special`. The live API sends `Booked` for a taken seat; `Booked` and `Sold` both map to `sold`, and
+  anything unknown maps to `unavailable`.
 - **SeatId geometry**: `"{areaPadded}|{type}|{ROW}|{COLUMN}"`. The last two ints are the physical
   grid: row constant across a printed row (e.g. row A = `11`), column decreases left→right
   (`20,19,18,...`). Spacers use type `0` and have no real area. Normalise to `Seat.row`/`Seat.col`
@@ -133,7 +135,7 @@ call. We fetch + cache it per adapter instance. Send a browser `User-Agent` + `A
   **cinema id is `slug`** (e.g. `auburn`); it keys the session + seat routes. 27 AU cinemas.
 - `GET /films?countryId=1&cinemaId={slug}&status=nowShowing` →
   `{ data:[ { name, slug(=SPA film id), showdates:[ { date, showtypes:[ { type, amenities,
-  showtimes:[ { id, ScheduledFilmId(=Vista film id), date_time(+offset), auditorium, reservedSeating,
+  showtimes:[ { id, ScheduledFilmId(=Vista film id), date_time(+offset, dropped by the adapter), auditorium, reservedSeating,
   availableSeats, totalNumberOfSeats, type, soldout } ] } ] } ] } ] }`. Per-cinema feed carries ALL
   movies + ALL dates; filter client-side by movie + date (cf. Hoyts). `ScheduledFilmId` is the portable
   movie id, AND is the id used in the booking deep-link (see below); `slug` is an unrelated numeric
@@ -198,7 +200,7 @@ GET /api/algolia/sessions/hits[?f.c={cinemaId}&f.c={cinemaId2}&f.m={movieHoCode}
   `f.<code>`: `c`=`cinema.cinemaId`, `m`=`movie.movieHoCode`, `d`=`date`,
   `x`=`experience.vistaAttributeCode`. **Repeating a param ORs values within a facet; different
   facets AND** - so one call with every `f.c` plus `f.m`+`f.d` returns exactly the wanted sessions.
-- `Hit`: `sessionId`, `showtime` (local ISO + offset, e.g. `2026-06-24T15:30:00.000000+10:00`),
+- `Hit`: `sessionId`, `showtime` (local ISO + offset, e.g. `2026-06-24T15:30:00.000000+10:00`; the adapter drops the offset),
   `date`, `seatsAvailable` (live), `isAllocatedSeating` (false ⇒ unreserved, seat map skipped),
   `experience` (`{vistaAttributeCode, label}` - Standard/Gold Class/IMAX/Vmax/Vpremium/4DX/...),
   `seatingAttributes`/`secondaryAttributes`, and the **full `cinema` object** (`cinemaId`, `name`,
