@@ -521,9 +521,9 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     return pool;
   };
 
-  // Production traffic reaches Fastify through one Caddy hop on the Docker network.
-  // Keep the API port private when relying on X-Forwarded-For for per-client limits.
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: 1 });
+  // Trust forwarded addresses only from a loopback or private peer (Caddy on the Docker network).
+  // Fastify ignores a hop count here, which would put every visitor in one rate-limit bucket.
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: "loopback, uniquelocal" });
 
   // Per-IP rate limit (configurable; disabled when `rateLimit === false`). The plugin THROWS the
   // result of errorResponseBuilder, so we return an Error carrying statusCode 429 and let the
