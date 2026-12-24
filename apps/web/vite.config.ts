@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     define: whatsNew,
+    // Vite 5's defaults. The newer ones write media queries that Safari before 16.4 ignores.
+    build: { target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"] },
     server: { port: 5173, proxy },
     preview: { port: 4173, proxy },
   };

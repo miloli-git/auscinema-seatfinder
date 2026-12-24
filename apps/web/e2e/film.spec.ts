@@ -247,7 +247,7 @@ test("the film list names the cached cinemas and leads to a search that has Vill
   await installRoutes(page, baseURL!);
   await page.goto("/");
   await expect(page.getByRole("group", { name: "Cinema" }).getByRole("button", { name: `${CINEMA.name} Event Cinemas` })).toBeVisible();
-  await expect(page.getByRole("button", { name: new RegExp(MOVIE.name) })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${MOVIE.name} Event Cinemas`, exact: true })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await page.getByRole("button", { name: "Search another cinema" }).click();
   await expect(page.getByRole("heading", { name: "Search another cinema" })).toBeFocused();

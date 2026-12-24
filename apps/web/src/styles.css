@@ -897,6 +897,8 @@ input[type="checkbox"] {
   margin: 0 auto var(--sp-2);
   border-radius: 50% / 100% 100% 0 0;
   background-color: #e2e2e2;
+  /* The first is for browsers that cannot read a colour space. */
+  background-image: linear-gradient(180deg, #f4f4f4, #cfcfcf);
   background-image: linear-gradient(180deg in oklab, #f4f4f4, #cfcfcf);
   box-shadow: 0 0 34px 6px rgba(255, 255, 255, 0.3);
 }
