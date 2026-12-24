@@ -1,7 +1,9 @@
+import type { ComponentProps } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { OptionSeatMapPanel } from "./OptionSeatMapPanel";
 import type { Option } from "./types";
+import { useSeatMap } from "./useSeatMap";
 import type { ScoredSeatMap, Seat } from "../types";
 
 function seat(over: Partial<Seat> & { id: string; row: number; col: number }): Seat {
@@ -45,6 +47,14 @@ const OPTION: Option = {
   bookingUrl: "https://example.test/book",
 };
 
+type Fetcher = Parameters<typeof useSeatMap>[1];
+type PanelProps = Omit<ComponentProps<typeof OptionSeatMapPanel>, "seats"> & { fetchSeatMap: Fetcher };
+
+/** The panel with its map, as the film screen puts them together. */
+function Panel({ fetchSeatMap, ...props }: PanelProps) {
+  return <OptionSeatMapPanel {...props} seats={useSeatMap(props.option, fetchSeatMap)} />;
+}
+
 describe("OptionSeatMapPanel", () => {
   const outlined = (container: HTMLElement): string[] =>
     [...container.querySelectorAll<HTMLElement>("[data-best], [data-highlight]")].map((el) => el.dataset.seatId!);
@@ -53,7 +63,7 @@ describe("OptionSeatMapPanel", () => {
     // Every /seatmap call reaches the cinema chain.
     const fetchSeatMap = vi.fn().mockResolvedValue(scoredMap());
     const panel = (party: number, minScore: number) => (
-      <OptionSeatMapPanel option={OPTION} party={party} minScore={minScore} onClose={() => {}} fetchSeatMap={fetchSeatMap} />
+      <Panel option={OPTION} party={party} minScore={minScore} onClose={() => {}} fetchSeatMap={fetchSeatMap} />
     );
     const { container, rerender } = render(panel(1, 74));
     expect(await screen.findByText("Best seat: A2, score 95")).toBeInTheDocument();
@@ -76,7 +86,7 @@ describe("OptionSeatMapPanel", () => {
     const map = scoredMap();
     const poor = { ...map, scored: map.scored.map((s, i) => ({ ...s, score: 20 + i })) };
     const { container } = render(
-      <OptionSeatMapPanel
+      <Panel
         option={OPTION}
         party={1}
         minScore={74}
@@ -93,7 +103,7 @@ describe("OptionSeatMapPanel", () => {
   it("asks again for another session, and never shows the last one's map or link meanwhile", async () => {
     const fetchSeatMap = vi.fn().mockResolvedValueOnce(scoredMap()).mockReturnValueOnce(new Promise(() => {}));
     const panel = (option: Option) => (
-      <OptionSeatMapPanel option={option} party={1} minScore={74} onClose={() => {}} fetchSeatMap={fetchSeatMap} />
+      <Panel option={option} party={1} minScore={74} onClose={() => {}} fetchSeatMap={fetchSeatMap} />
     );
     const { container, rerender } = render(panel(OPTION));
     await screen.findByText(/^Best seat/);
@@ -106,7 +116,7 @@ describe("OptionSeatMapPanel", () => {
 
   it("keeps Book when the map fails, and makes no claim about seats", async () => {
     const fetchSeatMap = vi.fn().mockRejectedValue(new Error("502"));
-    render(<OptionSeatMapPanel option={OPTION} party={2} minScore={74} onClose={() => {}} fetchSeatMap={fetchSeatMap} />);
+    render(<Panel option={OPTION} party={2} minScore={74} onClose={() => {}} fetchSeatMap={fetchSeatMap} />);
     expect(await screen.findByText("Seat map failed: 502")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Book on Event Cinemas/ })[0]).toHaveAttribute("href", OPTION.bookingUrl);
   });

@@ -77,6 +77,7 @@ const shownSessions = (): string[] =>
   [...document.querySelectorAll<HTMLElement>("[data-session]")].map((b) => b.dataset.session!);
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T07:00:00Z") }); // 6 PM Thursday in Sydney
   mockOptions.mockReset();
   vi.mocked(fetchFilmCatalog).mockResolvedValue({ titles: TITLES, cinemas: [] });

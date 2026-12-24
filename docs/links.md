@@ -1,0 +1,56 @@
+# Links to a view
+
+The address of a page is enough to open the same view again: the film, day, party, sort and seat map.
+"Copy link" on the film screen and on the seat map copies it. Anything that can write a link, such as a
+chat command or a QR code, can build one from this page.
+
+```
+/?film=dune-part-three&day=2026-12-27&party=3&sort=soonest&session=event:12345
+```
+
+The code is in [`apps/web/src/movies/link.ts`](../apps/web/src/movies/link.ts).
+
+## Parameters
+
+Everything but `film` is optional. The site leaves a value out when it is the default.
+
+| Name | Value | When left out |
+|---|---|---|
+| `film` | The film's title in lower case, with hyphens for spaces, no punctuation, and `and` for &. Any chain's spelling of the title works too | The film list |
+| `day` | `YYYY-MM-DD`, in Sydney | The first day with good seats |
+| `party` | 1 to 20 people | 1 |
+| `group` | Turns on Plan group. `on`, or a count for each day: `2026-12-26:6,2026-12-27:4`. Counts are 2 to 20, for up to 60 days. A day without one uses `party`, and at least 2 | Off |
+| `sort` | `seats`, `screen`, `soonest` or `together` | `seats`, or `together` in Plan group |
+| `min` | Minimum score, 0 to 100 | The site's usual minimum |
+| `session` | `chain:id`, split at the first colon, where the chain is `event`, `hoyts`, `reading` or `village`. Opens that session's seat map, on its own day | No seat map |
+
+`/?view=search` opens "Search another cinema". What you fill in there is not in the address.
+
+- **No chain ids for films.** They change, and each chain has its own. When a chain lists the same title
+  twice, the listing with more sessions has the plain name, and the other adds its chain: `dune.hoyts`,
+  then `dune.hoyts.2`. A film with no title is `untitled.hoyts`.
+- **The day.** The first day with good seats moves as seats sell. The address leaves the day out until
+  you choose one, and "Copy link" always adds the day on screen.
+- **The seat map is live.** A link opens the same session, but the best seats may have changed.
+
+## When a link cannot be followed
+
+The page opens the nearest view it can and says what changed. It never repeats text from the link.
+
+| In the link | What opens |
+|---|---|
+| A film that is not on the list | The film list |
+| A listing that is gone, such as `dune.hoyts` | The film's main listing |
+| A day that has passed, or has no sessions | The film's first day with good seats |
+| A session that has started or is no longer listed | The same day, with no seat map |
+| A session from a chain that did not load | The film, with the session kept in the address, so a reload tries again |
+| Any other value that cannot be used | The default for that value |
+
+Unknown parameters are ignored and removed. If the film list cannot load, the address stays as it was.
+
+## Back and forward
+
+- Opening a film, a seat map or the search adds a step to the history. Going back closes the seat map,
+  then the film. This also holds for a seat map opened by a link.
+- Settings, another day and another time rewrite the current step, so going back never replays them, and
+  closing the seat map keeps them.

@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { DEFAULT_MIN_SCORE } from "../format";
 import { fetchFilmCatalog, type FilmCatalog } from "./api";
 import { FilmScreen } from "./FilmScreen";
-import type { TitleGroup } from "./grouping";
+import { groupTitles, type TitleGroup } from "./grouping";
+import { nameFilms } from "./link";
+import { LinkNotice } from "./LinkNotice";
 import { MovieList } from "./MovieList";
-
-const DEFAULT_PARTY = 1;
+import { useLink } from "./useLink";
 
 type CatalogState =
   | { status: "loading" }
-  | { status: "ready"; catalog: FilmCatalog }
+  | { status: "ready"; catalog: FilmCatalog; films: ReadonlyMap<string, TitleGroup> }
   | { status: "error"; error: string };
 
 interface Props {
@@ -20,16 +21,14 @@ interface Props {
 /** The film list, then one film. */
 export function MovieFirstView({ onSearchLive }: Props) {
   const [state, setState] = useState<CatalogState>({ status: "loading" });
-  const [film, setFilm] = useState<TitleGroup | null>(null);
-  // Kept here so they carry over from one film to the next.
-  const [party, setParty] = useState(DEFAULT_PARTY);
-  const [minScore, setMinScore] = useState(DEFAULT_MIN_SCORE);
+  const films = state.status === "ready" ? state.films : null;
+  const { link, notices, change, correct, clearNotices, openFilm, openList, setMapOpen } = useLink(films);
 
   useEffect(() => {
     let live = true;
     fetchFilmCatalog()
       .then((catalog) => {
-        if (live) setState({ status: "ready", catalog });
+        if (live) setState({ status: "ready", catalog, films: nameFilms(groupTitles(catalog.titles)) });
       })
       .catch((err: unknown) => {
         if (live) setState({ status: "error", error: err instanceof Error ? err.message : String(err) });
@@ -59,19 +58,33 @@ export function MovieFirstView({ onSearchLive }: Props) {
       </div>
     );
   }
+  const film = link.film === null ? undefined : state.films.get(link.film);
   if (!film) {
     const { titles, cinemas } = state.catalog;
-    return <MovieList titles={titles} cinemas={cinemas} onSelect={setFilm} onSearchLive={onSearchLive} />;
+    const select = (chosen: TitleGroup): void => {
+      const name = [...state.films].find(([, g]) => g.key === chosen.key)?.[0];
+      if (name !== undefined) openFilm(name);
+    };
+    return (
+      <>
+        <LinkNotice notices={notices} />
+        <MovieList titles={titles} cinemas={cinemas} onSelect={select} onSearchLive={onSearchLive} />
+      </>
+    );
   }
   return (
     <FilmScreen
       key={film.key}
       film={film}
-      party={party}
-      onPartyChange={setParty}
-      minScore={minScore}
-      onMinScoreChange={setMinScore}
-      onBack={() => setFilm(null)}
+      link={link}
+      notices={notices}
+      minScore={link.minScore ?? DEFAULT_MIN_SCORE}
+      onChange={change}
+      onMinScoreChange={(n) => change({ minScore: n === DEFAULT_MIN_SCORE ? null : n })}
+      onCorrect={correct}
+      onMoveOn={clearNotices}
+      onMapOpen={setMapOpen}
+      onBack={openList}
     />
   );
 }

@@ -74,13 +74,16 @@ picks the step.
   2 of 4" is for a smaller block than the party, and a dash means no good seats. On phones the other times scroll
   on one line. From 980px they wrap, and the seat map sits beside the cinemas.
 - Below 980px a chosen time opens its seats in a full-screen dialog. Close and Escape return to the
-  same time in the list. The dialog adds no history entry, so going back leaves the site. From 980px
+  same time in the list, and so does going back. From 980px
   choosing a time never moves the page, so in a short window the map may start partly below it.
 - There Book is fixed to the bottom, with the session it books. Wider screens have it in the header.
 - The whole room fits the width. Seat tiles are 22px at most, wider for recliners and daybeds, and never
   under 7px: a wider room scrolls sideways inside the map and opens centred on the pick. A
   room taller than its box opens scrolled to the pick, and the line that names it stays above the map.
   Seats are a picture, not buttons.
+- The address holds the view, as [`docs/links.md`](../docs/links.md) sets out. A film and a seat map are
+  steps back; settings are not. "Copy link" sits by the film's summary, and in the dialog, which covers it.
+- A link that cannot be followed exactly opens the nearest view, and a quiet panel says what changed.
 - There are no tabs. The film list is the one way in, and "Search another cinema" sits under its search
   box.
 
