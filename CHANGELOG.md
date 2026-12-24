@@ -45,8 +45,9 @@ phone, choosing a time opens its seat map on the full screen, with Book at the b
 
 ### Fixed
 - Sessions that have already started are no longer offered on the film screen.
-- Village seat maps and Book links work again after Village changed its site, and its carer and
-  wheelchair seats are never suggested as the best seat.
+- Village seat maps and Book links work again after Village changed its site. Carer and wheelchair
+  seats there are never suggested, and rooms that mix daybeds, recliners and standard seats show every
+  row in the right place.
 
 ## [1.1.0] - 2026-12-24
 
