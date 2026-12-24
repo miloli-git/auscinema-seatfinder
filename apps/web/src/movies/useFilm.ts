@@ -32,7 +32,7 @@ const failedNote = (film: Film): string | null =>
     : null;
 
 /** Sydney wall time that moves on while the page is open, so sessions leave the list as they start. */
-function useSydneyNow(): { date: string; time: string } {
+export function useSydneyNow(): { date: string; time: string } {
   const [now, setNow] = useState(() => sydneyNow());
   useEffect(() => {
     const timer = setInterval(() => {

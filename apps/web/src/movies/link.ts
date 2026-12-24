@@ -148,22 +148,44 @@ export function parseLink(search: string, today: string): { link: FilmLink; issu
   };
 }
 
-/** The query string for a view, with every default left out. The film list is the empty string. */
+/** The part of a link that every page shares. Changed on one page, it is changed on all. */
+export type Choices = Pick<FilmLink, "cinema" | "party" | "minScore">;
+
+export const choicesOf = ({ cinema, party, minScore }: FilmLink): Choices => ({ cinema, party, minScore });
+
+export const sameCinema = (a: CinemaRef | null, b: CinemaRef | null): boolean =>
+  a === null || b === null ? a === b : a.chain === b.chain && a.cinemaId === b.cinemaId;
+
+/**
+ * The choices for a page someone goes back to. They are those on screen now, except that one the site made,
+ * such as a rare card's party of two, gives way to what the page had.
+ */
+export function carryChoices(now: Choices, bySite: Partial<Choices>, had: Choices): Choices {
+  return {
+    cinema: bySite.cinema !== undefined && sameCinema(bySite.cinema, now.cinema) ? had.cinema : now.cinema,
+    party: bySite.party === now.party ? had.party : now.party,
+    minScore: bySite.minScore === now.minScore ? had.minScore : now.minScore,
+  };
+}
+
+/** The query string for a view, with every default left out. The film list holds only the shared choices. */
 export function formatLink(link: FilmLink): string {
-  if (link.film === null) return "";
-  const params = new URLSearchParams({ film: link.film });
+  const params = new URLSearchParams();
+  const onFilm = link.film !== null;
+  if (link.film !== null) params.set("film", link.film);
   if (link.cinema) params.set("cinema", `${link.cinema.chain}:${link.cinema.cinemaId}`);
-  if (link.day !== null) params.set("day", link.day);
+  if (onFilm && link.day !== null) params.set("day", link.day);
   if (link.party !== EMPTY_LINK.party) params.set("party", String(link.party));
-  if (link.groupMode) {
+  if (onFilm && link.groupMode) {
     const counts = [...link.dayCounts].sort(([a], [b]) => a.localeCompare(b)).map(([date, n]) => `${date}:${n}`);
     params.set("group", counts.join(",") || "on");
   }
-  if (link.sort !== defaultSort(link.groupMode)) params.set("sort", link.sort);
+  if (onFilm && link.sort !== defaultSort(link.groupMode)) params.set("sort", link.sort);
   if (link.minScore !== null) params.set("min", String(link.minScore));
-  if (link.session) params.set("session", `${link.session.chain}:${link.session.sessionId}`);
+  if (onFilm && link.session) params.set("session", `${link.session.chain}:${link.session.sessionId}`);
   // Both are legal in a query, and the link stays readable.
-  return `?${params.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")}`;
+  const query = params.toString().replace(/%3A/g, ":").replace(/%2C/g, ",");
+  return query && `?${query}`;
 }
 
 /**
@@ -228,6 +250,7 @@ export const FILM_GONE =
 export const LISTING_GONE = "The listing in this link is gone. This is the film's main listing.";
 export const SESSION_GONE = "That session has started or is no longer listed.";
 export const CINEMA_GONE = "We have no sessions for this film at the cinema asked for, so all cinemas are shown.";
+export const CINEMA_UNCOVERED = "The film list does not cover the cinema asked for, so all cinemas are shown.";
 export const CINEMA_OTHER = "That session is at another cinema, so all cinemas are shown.";
 export const sessionUnchecked = (chain: Chain): string =>
   `We have no ${chainLabel(chain)} data for this film, so the session in this link could not be checked.`;

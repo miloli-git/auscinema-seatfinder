@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MovieList } from "./MovieList";
+import { ListHarness } from "./MovieList.harness";
 import type { CatalogCinema, CatalogTitle, RareSession } from "./types";
 
 const TITLES: CatalogTitle[] = [
@@ -26,16 +26,7 @@ const rare = (over: Partial<RareSession> = {}): RareSession => ({
 
 function renderList(sessions: RareSession[]) {
   const onSelectRare = vi.fn();
-  render(
-    <MovieList
-      titles={TITLES}
-      cinemas={CINEMAS}
-      rare={sessions}
-      onSelect={vi.fn()}
-      onSelectRare={onSelectRare}
-      onSearchLive={vi.fn()}
-    />,
-  );
+  render(<ListHarness titles={TITLES} cinemas={CINEMAS} rare={sessions} onSelectRare={onSelectRare} />);
   return onSelectRare;
 }
 const cards = (): (string | null)[] => [...document.querySelectorAll(".rarecard")].map((c) => c.textContent);

@@ -35,7 +35,7 @@ export function RareSeats({ sessions, films, cinemas, onSelect }: Props) {
       <ul className="rareseats__row">
         {cards.map(({ film, s }) => (
           <li key={`${s.chain}:${s.sessionId}`}>
-            <button type="button" className="rarecard" onClick={() => onSelect(film, s)}>
+            <button type="button" className="rarecard" data-place={`rare:${s.sessionId}`} onClick={() => onSelect(film, s)}>
               <span className="rarecard__title">
                 {displayMovieTitle(film.displayTitle, film.entries[0]!.chain)}
               </span>

@@ -42,6 +42,12 @@ existing global per-IP limiter (120 req/min default, `RATE_LIMIT_MAX`/`RATE_LIMI
 | `minScore` | int | no | `74` | mirrors `/together`'s current default. |
 | `chain` | string | no | derived from `movieKey` | `movieKey` already encodes chain; an explicit `chain` param is NOT accepted — a caller cannot ask for a movie under a different chain than its key. Reject (400) if present and mismatched. |
 
+**One cinema (#163).** `chain` and `cinemaId` together, without `movieKey`, answer with every film at that
+cinema in the same shape: `movieKey` is `null`, `movieTitle` is `""`, and each option carries its own
+`movieKey`. Tiers and scores come from the same code, so the film list and the film screen cannot
+disagree. `movieKey` with `cinemaId` gives that film at that cinema. Neither `movieKey` nor `cinemaId` is
+a 400.
+
 No `cinemaIds`, `dateFrom`, `dateTo` in 47a — the option list is "all cached (cinema, session)
 candidates for this movie," full stop; the client applies no server-side date/cinema narrowing this
 slice (matches the locked spec: "option list = (cinema, session) candidates from cache").

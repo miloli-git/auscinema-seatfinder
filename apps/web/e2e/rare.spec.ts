@@ -69,12 +69,16 @@ for (const [name, viewport] of [
     expect(maps).toEqual([MATINEE.id]);
     await expect
       .poll(() => new URL(page.url()).search)
-      .toBe(`?film=the-fixture&day=${DAY}&party=2&session=event:${MATINEE.id}`);
+      .toBe(`?film=the-fixture&cinema=event:${CINEMA.id}&day=${DAY}&party=2&session=event:${MATINEE.id}`);
 
     await page.goBack();
     await expect(page.getByRole("region", { name: "Seat map" })).toHaveCount(0);
-    await page.goBack();
+    // On a phone the seats cover the page, so the list is one step back. Beside the film they are a step of their own.
+    if (name === "desktop") await page.goBack();
     await expect(card).toBeVisible();
+    // The card chose a cinema and a party of two. The reader did not.
+    expect(new URL(page.url()).search).toBe("");
+    await expect(page.getByRole("group", { name: "Party headcount" })).toContainText("1");
   });
 }
 

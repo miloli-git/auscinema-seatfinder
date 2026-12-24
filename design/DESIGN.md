@@ -78,8 +78,8 @@ picks the step.
   on one line. From 980px they wrap, and the seat map sits beside the cinemas.
 - The cinema picker sits under the summary, on the line of Copy link and More, right above the days it
   changes. With a cinema chosen, the summary names it, and the days, times and messages are for it alone.
-- Below 980px a chosen time opens its seats in a full-screen dialog. Close and Escape return to the
-  same time in the list, and so does going back. From 980px
+- Below 980px a chosen time opens its seats in a full-screen dialog. Close and Escape return to where the
+  session was chosen, on the film screen or on the film list, and so does going back. From 980px
   choosing a time never moves the page, so in a short window the map may start partly below it.
 - There Book is fixed to the bottom, with the session it books. Wider screens have it in the header.
 - The whole room fits the width. Seat tiles are 22px at most, wider for recliners and daybeds, and never
@@ -91,8 +91,12 @@ picks the step.
 - A link that cannot be followed exactly opens the nearest view, and a quiet panel says what changed.
 - "?" in the header opens the help: how scores work, and what's new. The scores page fits one screen at
   360x740. On an approximate seat map the chip opens it too, because on phones that map covers the header.
-- There are no tabs. The film list is the one way in, and "Search another cinema" sits under its search
-  box.
+- There are no tabs. The film list is the one way in. Under its search box are the covered cinemas, one
+  choice in a row that scrolls sideways on phones, then the party. IMAX comes first, so it is in sight at
+  360px. "Search another cinema" is a plain link, so it does not look like one more choice.
+- With a cinema chosen, the list shows its films, those with good seats first. Each has its next five
+  sessions with good seats, with day, time, format and score. A film that is alone there gets a large
+  poster and twelve. The film screen then names that cinema under the title, with "See all cinemas".
 
 ## Floors
 

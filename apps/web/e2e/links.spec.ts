@@ -226,7 +226,7 @@ const BROKEN: [name: string, query: string, notice: string, left: string][] = [
   ["a day with nothing listed", `${FILM}&day=${FAR}`, "We have no sessions for", FILM],
   ["a day that is not one", `${FILM}&day=%3Cscript%3E`, "The day in this link could not be read.", FILM],
   ["a party that is not one", `${FILM}&party=9999`, "The party size in this link could not be used.", FILM],
-  ["an unknown film", "?film=no-such-film&party=2&session=event:1", "The film in this link is not on the list now.", ""],
+  ["an unknown film", "?film=no-such-film&party=2&session=event:1", "The film in this link is not on the list now.", "?party=2"],
 ];
 for (const [name, address, notice, left] of BROKEN) {
   test(`${name} opens the nearest view and says so`, async ({ page, baseURL }) => {
@@ -235,7 +235,7 @@ for (const [name, address, notice, left] of BROKEN) {
     await page.goto(`/${address}`);
     await expect(page.locator(".linknotice")).toContainText(notice);
     await expect.poll(() => query(page)).toBe(left);
-    if (left) await expect(page.locator("[data-session]")).toHaveCount(2);
+    if (left.includes("film=")) await expect(page.locator("[data-session]")).toHaveCount(2);
     else await expect(page.getByRole("button", { name: /The Fixture/ })).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
     expect(asked).toEqual([]);
