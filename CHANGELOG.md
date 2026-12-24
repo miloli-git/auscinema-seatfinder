@@ -5,6 +5,23 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-25
+
+**A maintenance release: there is nothing new to learn, and your links and choices work as before.**
+
+### Changed
+- For self-hosters: the API image, which the refresh worker uses too, is about 180 MB instead of about
+  330 MB. It no longer contains development tools.
+- The tools that build and test the app, and the packages the API uses for its database and request limit,
+  are on newer versions. The browsers the web app is built for are the same.
+
+### Security
+- The request limit now counts all IPv6 addresses of one network (/64) as one visitor, so changing address
+  within it no longer gives a new allowance. IPv4 visitors are counted as before.
+
+### Good to know
+- For self-hosters: there is no database, environment or proxy change.
+
 ## [2.2.1] - 2026-12-24
 
 **The seat map now names its film, and what you choose stays with you from page to page.** Type a cinema's
@@ -236,7 +253,8 @@ The Odyssey at IMAX Sydney, where the page and a separate command-line tool gave
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.1...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.2...main
+[2.2.2]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.0.0...v2.1.0
