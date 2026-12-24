@@ -8,6 +8,8 @@ COPY packages ./packages
 COPY apps ./apps
 RUN npm ci
 RUN npm run build
+# Leaves only what the services import, so no build or test tool ships in the image.
+RUN npm ci --omit=dev -w packages/api -w packages/ingester -w packages/watcher
 
 FROM node:24-alpine AS run
 WORKDIR /app

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { newestReleases } from "./src/changelog";
+import { newestReleases } from "./src/changelog.ts";
 
 const VERSIONS_SHOWN = 3;
 
