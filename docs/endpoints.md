@@ -225,8 +225,9 @@ GET /api/session/seat-map?clientClass=WWW&cinemaId={cinemaId}&sessionId={session
 - `Cell`: `{ id, seatId(e.g. "A5"), row(label "A"), position:{ row:int, column:int }, status:int,
   available:bool, seatType, seatStyle, description, areaCategoryCode }`. Until December 2026 it carried
   `seatStatus` and `is...` flags instead; those are gone.
-- `seatType` seen so far: `standard`, `recliner`, `daybed`, `carer`, `wheelchair`. Gold Class rooms use
-  `standard`.
+- `seatType` seen so far: `standard`, `recliner`, `daybed`, `bean-bag`, `carer`, `wheelchair`. Gold Class
+  rooms use `standard`. `bean-bag` is a single seat in the front rows of Vjunior rooms, in an area described
+  only as `Standard`.
 - `status` seen so far: `0` plain seat, `3` wheelchair, `7` carer, `2` and `5` always with
   `available:false` (seats Village holds back), `-1` gap.
 - Mapping: **free only when `available:true`, `status:0` and a bookable `seatType` all agree.**
@@ -249,7 +250,8 @@ increasing left→right (same encoding as Event/Reading). Scoring is geometry-co
 
 **`position.row` restarts at 0 in every area; columns share one grid.** A room with daybeds, recliners and
 standard seats has three rows numbered 0. The adapter puts areas behind one another by row letter, and a
-letter that appears in two areas is one row. A walkway row is sent as `position.row:-1`.
+letter that appears in two areas is one row. A walkway row is sent as `position.row:-1`; it keeps
+its place in the list, so one listed before the first lettered row is in front of it.
 
 ### Adapter status
 `VillageAdapter` **implemented** - `packages/adapters/village/`. GET-only injectable `fetchJson`
@@ -258,7 +260,7 @@ session id - so `Session.id` is encoded as `"{cinemaId}|{sessionId}"` and split 
 (cf. Hoyts/Reading). Areas keyed by Vista `areaCategoryCode`. Fixtures:
 `packages/adapters/village/fixtures/` (`sessions.json` (5 hits over 2 cinemas, movie+date filtered),
 `seats.standard.json` (four rows of a standard room), `seats.daybed-330-627883.json` (daybed, recliner
-and standard areas)).
+and standard areas), `seats.vjunior.json` (bean bags in front of standard seats)).
 Offline `node --test` parses them; `npm test -w @auscinema/adapter-village` is green; wired into the
 API + watcher registries. **Checked against live maps on
 24 December 2026: standard, Gold Class, recliner and daybed rooms, taken seats identical to Village's answer.**

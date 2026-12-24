@@ -169,6 +169,45 @@ test("getSeatMap: the order Village lists areas in does not move the rows", asyn
   }
 });
 
+test("getSeatMap: bean bags in a Vjunior room are free single seats", async () => {
+  const { map, byId, count } = await seatMapOf("seats.vjunior.json");
+  assert.equal(count("available"), 30); // 18 bean bags, 12 standard
+  assert.equal(count("sold"), 0);
+  assert.equal(count("unavailable"), 0);
+  assert.equal(count("companion"), 6);
+  assert.equal(count("special"), 3);
+  assert.deepEqual(map.areas.map((a) => a.kind), ["standard"]);
+  assert.equal(byId.get("A1")?.status, "available");
+  assert.equal(byId.get("A1")?.paired, undefined);
+});
+
+test("getSeatMap: walkway rows listed before the first lettered row stay in front of it", async () => {
+  // Shape of Plenty Valley session 141984: unlettered rows at position -1, then rows E to H.
+  const row = (name: string, pos: number) => ({
+    name,
+    seats: [
+      name
+        ? { seatId: `${name}1`, row: name, position: { row: pos, column: 0 }, status: 0, available: true, seatType: "standard" }
+        : { seatId: "", row: "", position: { row: -1, column: 0 }, status: -1, available: false },
+    ],
+  });
+  const gaps = (n: number) => Array.from({ length: n }, () => row("", -1));
+  const rowsOf = async (areas: { rows: unknown[] }[]) => {
+    const raw = areas.map((a, i) => ({ areaCategoryCode: String(i), description: "Standard", ...a }));
+    const map = await new VillageAdapter({ fetchJson: async () => raw }).getSeatMap("027|1");
+    return map.seats.map((s) => [s.id, s.row]);
+  };
+  const eToH = [row("E", 3), row("F", 2), row("G", 1), row("H", 0)];
+  assert.deepEqual(await rowsOf([{ rows: [...gaps(6), ...eToH] }]), [
+    ["", 0], ["", 1], ["", 2], ["", 3], ["", 4], ["", 5],
+    ["E1", 6], ["F1", 7], ["G1", 8], ["H1", 9],
+  ]);
+  // In a later area the walkway falls between the two areas.
+  assert.deepEqual(await rowsOf([{ rows: [row("A", 0)] }, { rows: [...gaps(1), row("B", 0)] }]), [
+    ["A1", 0], ["", 1], ["B1", 2],
+  ]);
+});
+
 test("carer and wheelchair seats are never a pick, even when every other seat is taken", async () => {
   const raw = JSON.parse(JSON.stringify(loadFixture("seats.standard.json")), (_key, v: unknown) =>
     typeof v === "object" && v !== null && (v as { seatType?: unknown }).seatType === "standard"

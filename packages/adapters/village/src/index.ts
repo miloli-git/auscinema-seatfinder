@@ -265,7 +265,7 @@ function isSpacerCell(cell: Json): boolean {
 const seatTypeOf = (cell: Json): string => str(cell.seatType)?.toLowerCase() ?? "";
 
 /** Seat types anyone may book. A new type stays not free until it is added here. */
-const BOOKABLE_TYPES = new Set(["standard", "recliner", "daybed"]);
+const BOOKABLE_TYPES = new Set(["standard", "recliner", "daybed", "bean-bag"]);
 
 /** Vista codes for plain, wheelchair and carer seats. Any other code is a seat Village holds back. */
 const SEAT_CODES = new Set([0, 3, 7]);
@@ -323,14 +323,16 @@ function stackRows(areas: Json[]): Map<Json, PlacedRow[]> {
         return { label: str(r.name) ?? "", cells, pos };
       });
     const front = Math.max(...rows.map((r) => r.pos ?? 0), 0);
-    let depth = -1;
+    // A walkway row is sent as position -1: it goes right behind the row listed before it, and any
+    // listed before the first real row go in front of it.
+    let depth = -1 - Math.max(rows.findIndex((r) => r.pos !== undefined), 0);
     const local = rows.map((r) => {
-      // A walkway row is sent as position -1: it belongs right behind the row listed before it.
       depth = r.pos !== undefined ? front - r.pos : depth + 1;
       return { ...r, depth };
     });
+    const frontmost = Math.min(...local.map((r) => r.depth), 0);
     const shared = local.find((r) => r.label && rowByLabel.has(r.label));
-    const offset = shared ? (rowByLabel.get(shared.label) ?? 0) - shared.depth : next;
+    const offset = shared ? (rowByLabel.get(shared.label) ?? 0) - shared.depth : next - frontmost;
     placed.set(
       area,
       local.map((r) => {
