@@ -57,8 +57,8 @@
 			request_header @page -If-Modified-Since
 			header @page Cache-Control no-store
 			# The nonce is for the script Cloudflare adds to the page. Poster hosts, in order: Event, Hoyts,
-			# Reading, Village. To enforce the policy, drop "-Report-Only" from the header name.
-			header @page Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'nonce-{http.request.uuid}'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.eventcinemas.com.au https://imgix.hoyts.com.au https://d2apwscfoijj3f.cloudfront.net https://images.ctfassets.net; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			# Reading, Village.
+			header @page Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-{http.request.uuid}'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.eventcinemas.com.au https://imgix.hoyts.com.au https://d2apwscfoijj3f.cloudfront.net https://images.ctfassets.net; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 			file_server
 		}
 	}
