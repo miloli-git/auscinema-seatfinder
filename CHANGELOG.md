@@ -5,6 +5,10 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- Film cards in the same row now line up at the top and the bottom, however long the title is. A card no
+  longer stays slightly raised after a tap on a phone.
+
 ## [2.2.2] - 2026-12-25
 
 **A maintenance release: there is nothing new to learn, and your links and choices work as before.**
