@@ -1,6 +1,6 @@
 {
   "name": "auscinema-seatfinder",
-  "version": "2.0.0-dev",
+  "version": "2.0.0",
   "private": true,
   "description": "Find a cinema seat worth sitting in across Australian cinema chains.",
   "license": "MIT",

@@ -5,6 +5,50 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-24
+
+**Pick a film and see it at every covered chain together: one day at a time, one row per cinema.** On a
+phone, choosing a time opens its seat map on the full screen, with Book at the bottom.
+
+### Added
+- One card per film. Event, Hoyts and Reading sessions appear together, even when the chains spell the
+  title differently, and search finds a film by any chain's spelling.
+- The film list names the cinemas it covers. "Search another cinema" asks a chain directly, so it also
+  works for Village and for cinemas the list does not cover, even when the film list cannot load.
+- A line above the seat map names the best seat, or the best seats together for your party, or says
+  there are none.
+- If a chain fails to load, the page names it, so missing sessions are not mistaken for no seats.
+
+### Changed
+- Each cinema's row starts with its best session for the sort you chose, then lists the day's other
+  times with their scores.
+- A film opens on the first day with good seats for your party, and says so when that is not today.
+- Best seats puts sessions that seat your whole party together first. A score for only part of the
+  party says so, such as "92 for 2 of 4". Soonest now sorts by start time alone.
+- On phones and tablets the seat map fills the screen, and Close returns you to the same time in the
+  list. Use Close, not your browser's back button: going back still leaves the site.
+- On wide screens the seat map opens beside the list, and choosing a time no longer moves the page.
+- The map outlines one best seat, or one block for a party, and opens with it in view where the room
+  is too big for the screen. On a wide screen you may still need to scroll down in a tall room.
+- In Plan group, pick a day and set how many are coming. Each day shows its own count.
+- Minimum score is now behind More.
+- New lettering that looks the same on every device, bigger buttons, days on one line that scrolls
+  sideways, and no animation if your device asks for reduced motion.
+
+### Removed
+- **The Seats together screen**, with its grid of all cinemas by all dates and its format, evening and
+  weekend filters. The film screen does not have those filters yet. Search another cinema still has a
+  time range and a large format filter.
+- The Movies, Seats together and Best seat tabs. The film list is now the start, and Best seat is
+  what "Search another cinema" opens.
+- Session counts on the film cards.
+
+### Fixed
+- Sessions that have already started are no longer offered on the film screen.
+- Village seat maps and Book links work again after Village changed its site. Carer and wheelchair
+  seats there are never suggested, and rooms that mix daybeds, recliners and standard seats show every
+  row in the right place.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
@@ -87,6 +131,7 @@ The Odyssey at IMAX Sydney.
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.1.0...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.0.0...main
+[2.0.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/miloli-git/auscinema-seatfinder/releases/tag/v1.0.0
