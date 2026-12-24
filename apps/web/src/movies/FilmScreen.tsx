@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { CopyLink } from "../components/CopyLink";
 import { MinScoreControl } from "../components/MinScoreControl";
 import { formatShortDate, sydneyNow } from "../format";
 import { useMediaQuery } from "../useMediaQuery";
@@ -10,23 +11,32 @@ import { DateAvailabilityStrip } from "./DateAvailabilityStrip";
 import type { Film } from "./film";
 import { FilmControls } from "./FilmControls";
 import type { TitleGroup } from "./grouping";
-import type { Lens } from "./lenses";
+import { defaultSort, formatLink, isSession, MIN_GROUP, SESSION_GONE, sessionUnknown, type FilmLink } from "./link";
+import { LinkNotice } from "./LinkNotice";
 import { OptionSeatMapPanel, SEAT_PANEL_TITLE_ID } from "./OptionSeatMapPanel";
 import { dayNotice, displayMovieTitle } from "./present";
 import { SeatSheet } from "./SeatSheet";
 import type { Option } from "./types";
 import { useFilm } from "./useFilm";
+import { useSeatMap } from "./useSeatMap";
 
-const MIN_GROUP = 2;
 // Same width as the .filmstage columns in styles.css.
 const SIDE_BY_SIDE = "(min-width: 980px)";
 
 interface Props {
   film: TitleGroup;
-  party: number;
-  onPartyChange: (n: number) => void;
+  /** Everything the address holds: the day, party, sort and session on screen. */
+  link: FilmLink;
+  /** What the link asked for and could not have. */
+  notices: readonly string[];
   minScore: number;
+  onChange: (patch: Partial<FilmLink>) => void;
   onMinScoreChange: (n: number) => void;
+  /** Drops a part of the link that the loaded film shows to be out of date. */
+  onCorrect: (patch: Partial<FilmLink>, why: readonly string[]) => void;
+  /** The reader has chosen a day or a time, so the notices are done with. */
+  onMoveOn: () => void;
+  onMapOpen: (open: boolean) => void;
   onBack: () => void;
 }
 
@@ -49,13 +59,20 @@ function failureNote(film: Film): string | null {
 }
 
 /** One film: a day at a time, one row per cinema. */
-export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinScoreChange, onBack }: Props) {
-  const [groupMode, setGroupMode] = useState(false);
-  const [dayCounts, setDayCounts] = useState<ReadonlyMap<string, number>>(new Map());
-  const [lens, setLens] = useState<Lens>("seats");
+export function FilmScreen({
+  film: group,
+  link,
+  notices,
+  minScore,
+  onChange,
+  onMinScoreChange,
+  onCorrect,
+  onMoveOn,
+  onMapOpen,
+  onBack,
+}: Props) {
+  const { party, groupMode, dayCounts, sort: lens, session } = link;
   const [moreOpen, setMoreOpen] = useState(false);
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Option | null>(null);
 
   const groupParty = Math.max(MIN_GROUP, party);
   const partyOn = (date: string): number => (groupMode ? (dayCounts.get(date) ?? groupParty) : party);
@@ -72,10 +89,17 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
   if (film && film !== lastFilm) setLastFilm(film);
   const shown = film ?? lastFilm;
 
+  // Held while the list loads again, and after the session starts.
+  const [held, setHeld] = useState<Option | null>(null);
+  const listed = film?.options.find((o) => isSession(session, o));
+  if (listed && listed !== held) setHeld(listed);
+  const selected = held && isSession(session, held) ? held : null;
+  const seats = useSeatMap(selected);
+
   const today = sydneyNow().date;
-  const picked = pickedDay !== null && pickedDay >= today ? pickedDay : null;
+  const picked = link.day !== null && link.day >= today ? link.day : null;
   const opening = shown && openingDay(shown);
-  const day = picked ?? opening;
+  const day = (selected && selected.date >= today ? selected.date : null) ?? picked ?? opening;
 
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -91,38 +115,73 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
   const dayOptions = useMemo(() => film?.options.filter((o) => o.date === day) ?? [], [film, day]);
   const rows = useMemo(() => cinemaRows(dayOptions, lens), [dayOptions, lens]);
 
+  const mapOpen = selected !== null;
+  useLayoutEffect(() => {
+    onMapOpen(mapOpen);
+    return () => onMapOpen(false);
+  }, [mapOpen, onMapOpen]);
+
+  // While a chain is missing, neither the session nor the day is known to be gone.
+  const sessionPending = film !== null && session !== null && !selected;
+  const sessionChainFailed = sessionPending && film.failedChains.includes(session.chain);
+  const sessionGone = sessionPending && !sessionChainFailed;
+  const dayGone =
+    film !== null &&
+    picked !== null &&
+    !selected &&
+    film.failedChains.length === 0 &&
+    !film.availability.dates.some((d) => d.date === picked);
+  useEffect(() => {
+    if (sessionGone) onCorrect({ session: null }, [SESSION_GONE]);
+    if (dayGone) {
+      const instead = opening ? ` Showing ${formatShortDate(opening)} instead.` : "";
+      onCorrect({ day: null }, [`We have no sessions for ${formatShortDate(picked)}.${instead}`]);
+    }
+  }, [sessionGone, dayGone, picked, opening, onCorrect]);
+  const allNotices = sessionChainFailed ? [...notices, sessionUnknown(session.chain)] : notices;
+
   const pickDay = (date: string): void => {
-    setPickedDay(date);
-    setSelected(null);
+    onMoveOn();
+    onChange({ day: date, session: null });
   };
   const pickSession = (option: Option, fromKeyboard: boolean): void => {
     flushSync(() => {
-      setPickedDay(option.date);
-      setSelected(option);
+      onMoveOn();
+      onChange({ day: option.date, session: { chain: option.chain, sessionId: option.sessionId } });
     });
     // The panel comes after every other time in tab order. A mouse user is still comparing times.
     if (sideBySide && fromKeyboard) document.getElementById(SEAT_PANEL_TITLE_ID)?.focus({ preventScroll: true });
   };
-  const closePanel = (): void => {
+  const closePanel = (): void => onChange({ session: null });
+  // However the map was closed, going back included, focus returns to its time.
+  const lastOpenId = useRef<string | null>(null);
+  useEffect(() => {
+    const closedId = lastOpenId.current;
+    lastOpenId.current = selectedId;
+    if (selectedId !== null || closedId === null || document.activeElement !== document.body) return;
     const buttons = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-session]") ?? [])];
     // Behind the sheet the list has not moved, so it must not scroll now either.
-    buttons.find((b) => b.dataset.session === selectedId)?.focus({ preventScroll: !sideBySide });
-    setSelected(null);
-  };
+    buttons.find((b) => b.dataset.session === closedId)?.focus({ preventScroll: !sideBySide });
+  }, [selectedId, sideBySide]);
   const changeParty = (n: number): void => {
-    if (!groupMode) return onPartyChange(n);
+    if (!groupMode) return onChange({ party: n });
     if (day === null) return;
     // The count belongs to this day, so a new "first good day" must not swap the day underneath it.
-    setPickedDay(day);
-    setDayCounts((prev) => new Map(prev).set(day, n));
+    onChange({ day, dayCounts: new Map(dayCounts).set(day, n) });
   };
-  const changeGroupMode = (on: boolean): void => {
-    setGroupMode(on);
-    setLens(on ? "together" : "seats");
-  };
+  const changeGroupMode = (on: boolean): void => onChange({ groupMode: on, sort: defaultSort(on) });
 
-  const seatPanel = (option: Option, onClose: () => void) => (
-    <OptionSeatMapPanel option={option} party={partyOn(option.date)} minScore={minScore} onClose={onClose} />
+  // The opening day moves as seats sell, so a copied link names the day on screen.
+  const shareUrl = `${window.location.origin}${window.location.pathname}${formatLink({ ...link, day })}`;
+  const seatPanel = (option: Option, onClose: () => void, inSheet: boolean) => (
+    <OptionSeatMapPanel
+      option={option}
+      party={partyOn(option.date)}
+      minScore={minScore}
+      onClose={onClose}
+      seats={seats}
+      {...(inSheet && { shareUrl, notices: allNotices })}
+    />
   );
 
   const failure = film && failureNote(film);
@@ -141,13 +200,15 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
         </h2>
       </div>
 
+      <LinkNotice notices={allNotices} />
+
       <FilmControls
         partyLabel={groupMode && day ? formatShortDate(day) : "Party"}
         party={day ? partyOn(day) : groupMode ? groupParty : party}
         minParty={groupMode ? MIN_GROUP : 1}
         onPartyChange={changeParty}
         lens={lens}
-        onLensChange={setLens}
+        onLensChange={(sort) => onChange({ sort })}
         groupMode={groupMode}
         onGroupModeChange={changeGroupMode}
       />
@@ -163,14 +224,17 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
             </>
           )}
         </p>
-        <button
-          type="button"
-          className="btn btn--ghost"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((open) => !open)}
-        >
-          More
-        </button>
+        <div className="filmsummary__actions">
+          <CopyLink url={shareUrl} />
+          <button
+            type="button"
+            className="btn btn--ghost"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+          >
+            More
+          </button>
+        </div>
       </div>
       {moreOpen && <MinScoreControl value={minScore} onMinScoreChange={onMinScoreChange} />}
       {groupMode && <p className="hint">Each day has its own count. Pick a day, then set how many are coming.</p>}
@@ -218,13 +282,13 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
         {sideBySide && (
           <div className="filmstage__panel">
             {selected
-              ? seatPanel(selected, closePanel)
+              ? seatPanel(selected, closePanel, false)
               : rows.length > 0 && <div className="empty">Pick a time to see its seats.</div>}
           </div>
         )}
       </div>
       {!sideBySide && selected && (
-        <SeatSheet onClose={closePanel}>{(close) => seatPanel(selected, close)}</SeatSheet>
+        <SeatSheet onClose={closePanel}>{(close) => seatPanel(selected, close, true)}</SeatSheet>
       )}
     </div>
   );

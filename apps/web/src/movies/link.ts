@@ -1,0 +1,191 @@
+// The address of a view: docs/links.md is the contract. Every value read here is untrusted.
+
+import { chainLabel, formatShortDate } from "../format";
+import type { Chain } from "../types";
+import { normalizeTitle, type TitleGroup } from "./grouping";
+import { LENSES, type Lens } from "./lenses";
+
+export const MIN_GROUP = 2;
+const MAX_PARTY = 20;
+const MAX_FILM_LENGTH = 200;
+const MAX_SESSION_LENGTH = 100;
+const MAX_DAY_COUNTS = 60;
+const CHAINS: readonly Chain[] = ["event", "hoyts", "reading", "village"];
+
+export interface SessionRef {
+  chain: Chain;
+  sessionId: string;
+}
+
+export interface FilmLink {
+  /** A name from {@link nameFilms}, or whatever the address said until the film list has loaded. */
+  film: string | null;
+  /** null follows the film's opening day. */
+  day: string | null;
+  party: number;
+  groupMode: boolean;
+  dayCounts: ReadonlyMap<string, number>;
+  sort: Lens;
+  /** null is the site's default. */
+  minScore: number | null;
+  session: SessionRef | null;
+}
+
+export const defaultSort = (groupMode: boolean): Lens => (groupMode ? "together" : "seats");
+
+export const EMPTY_LINK: FilmLink = {
+  film: null,
+  day: null,
+  party: 1,
+  groupMode: false,
+  dayCounts: new Map(),
+  sort: defaultSort(false),
+  minScore: null,
+  session: null,
+};
+
+export const isSession = (ref: SessionRef | null, o: SessionRef): boolean =>
+  ref !== null && ref.chain === o.chain && ref.sessionId === o.sessionId;
+
+function wholeNumber(raw: string, min: number, max: number): number | null {
+  if (!/^\d{1,3}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= min && n <= max ? n : null;
+}
+
+function isRealDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const ms = Date.parse(`${raw}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(raw);
+}
+
+/** Reads an address. `issues` says, for the reader, what could not be used. It never repeats the value. */
+export function parseLink(search: string, today: string): { link: FilmLink; issues: string[] } {
+  const params = new URLSearchParams(search);
+  const issues: string[] = [];
+  const read = <T,>(name: string, parse: (raw: string) => T | null, issue: string): T | null => {
+    const raw = params.get(name);
+    if (raw === null) return null;
+    const value = parse(raw);
+    if (value === null) issues.push(issue);
+    return value;
+  };
+
+  let day = read("day", (raw) => (isRealDate(raw) ? raw : null), "The day in this link could not be read.");
+  if (day !== null && day < today) {
+    issues.push(`The day in this link, ${formatShortDate(day)}, has passed.`);
+    day = null;
+  }
+  const party = read("party", (raw) => wholeNumber(raw, 1, MAX_PARTY), "The party size in this link could not be used, so it is 1.");
+
+  const group = params.get("group");
+  const dayCounts = new Map<string, number>();
+  if (group !== null && group !== "on") {
+    const parts = group.split(",");
+    for (const part of parts.slice(0, MAX_DAY_COUNTS)) {
+      const [date = "", people = "", ...rest] = part.split(":");
+      const count = wholeNumber(people, MIN_GROUP, MAX_PARTY);
+      if (rest.length === 0 && count !== null && isRealDate(date) && date >= today) dayCounts.set(date, count);
+    }
+    if (dayCounts.size < parts.length) issues.push("Some of the day counts in this link have passed or could not be used.");
+  }
+
+  const sort = read(
+    "sort",
+    (raw) => LENSES.find((l) => l.value === raw)?.value ?? null,
+    "The sort in this link is not one we have, so this is the usual one.",
+  );
+  const minScore = read(
+    "min",
+    (raw) => wholeNumber(raw, 0, 100),
+    "The minimum score in this link could not be used, so this is the usual one.",
+  );
+  const session = read(
+    "session",
+    (raw): SessionRef | null => {
+      const colon = raw.indexOf(":");
+      const chain = CHAINS.find((c) => c === raw.slice(0, colon));
+      const sessionId = raw.slice(colon + 1);
+      return chain && sessionId && sessionId.length <= MAX_SESSION_LENGTH ? { chain, sessionId } : null;
+    },
+    "The session in this link could not be read.",
+  );
+
+  return {
+    link: {
+      film: params.get("film"),
+      day,
+      party: party ?? EMPTY_LINK.party,
+      groupMode: group !== null,
+      dayCounts,
+      sort: sort ?? defaultSort(group !== null),
+      minScore,
+      session,
+    },
+    issues,
+  };
+}
+
+/** The query string for a view, with every default left out. The film list is the empty string. */
+export function formatLink(link: FilmLink): string {
+  if (link.film === null) return "";
+  const params = new URLSearchParams({ film: link.film });
+  if (link.day !== null) params.set("day", link.day);
+  if (link.party !== EMPTY_LINK.party) params.set("party", String(link.party));
+  if (link.groupMode) {
+    const counts = [...link.dayCounts].sort(([a], [b]) => a.localeCompare(b)).map(([date, n]) => `${date}:${n}`);
+    params.set("group", counts.join(",") || "on");
+  }
+  if (link.sort !== defaultSort(link.groupMode)) params.set("sort", link.sort);
+  if (link.minScore !== null) params.set("min", String(link.minScore));
+  if (link.session) params.set("session", `${link.session.chain}:${link.session.sessionId}`);
+  // Both are legal in a query, and the link stays readable.
+  return `?${params.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")}`;
+}
+
+/**
+ * A readable name per film, from its matched title. A chain's extra listing of the same title, or one
+ * with no title, adds its chain ("dune.hoyts"), never its id: ids change.
+ */
+export function nameFilms(groups: readonly TitleGroup[]): Map<string, TitleGroup> {
+  const names = new Map<string, TitleGroup>();
+  const slug = (title: string): string => title.replace(/ /g, "-");
+  const isExtra = (g: TitleGroup): boolean =>
+    normalizeTitle(g.displayTitle) === "" || g.entries.some((e) => g.key.endsWith(`#${e.movieKey}`));
+
+  for (const g of groups) if (!isExtra(g)) names.set(slug(g.key), g);
+  const extras = groups.filter(isExtra).sort((a, b) => (a.key < b.key ? -1 : 1));
+  for (const g of extras) {
+    const base = `${slug(normalizeTitle(g.displayTitle) || "untitled")}.${g.entries[0]!.chain}`;
+    let name = base;
+    for (let n = 2; names.has(name); n++) name = `${base}.${n}`;
+    names.set(name, g);
+  }
+  return names;
+}
+
+/** Finds a film by its name in a link, or by any chain's spelling of the title. `exact` is false for a stand-in. */
+export function findFilm(names: ReadonlyMap<string, TitleGroup>, wanted: string): { name: string; exact: boolean } | null {
+  if (wanted.length > MAX_FILM_LENGTH) return null;
+  if (names.has(wanted)) return { name: wanted, exact: true };
+  const byTitle = (raw: string): string | null => {
+    const title = normalizeTitle(raw);
+    if (title === "") return null;
+    for (const [name, g] of names) {
+      if (g.key === title || g.entries.some((e) => normalizeTitle(e.title) === title)) return name;
+    }
+    return null;
+  };
+  const same = byTitle(wanted);
+  if (same !== null) return { name: same, exact: true };
+  const main = /^(.+?)\.(?:event|hoyts|reading|village)(?:\.\d+)?$/.exec(wanted)?.[1];
+  const standIn = main === undefined ? null : byTitle(main);
+  return standIn === null ? null : { name: standIn, exact: false };
+}
+
+export const FILM_GONE =
+  "The film in this link is not on the list now. It may have finished, or its title may have changed.";
+export const LISTING_GONE = "The listing in this link is gone. This is the film's main listing.";
+export const SESSION_GONE = "That session has started or is no longer listed.";
+export const sessionUnknown = (chain: Chain): string =>
+  `${chainLabel(chain)} could not be fully loaded, so the session in this link cannot be shown now.`;
