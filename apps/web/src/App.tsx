@@ -6,7 +6,7 @@ import { SiteFooter } from "./components/SiteFooter";
 import { StickyBook } from "./components/StickyBook";
 import { TogetherView } from "./components/TogetherView";
 import { MovieFirstView } from "./movies/MovieFirstView";
-import { fetchBest, fetchSeatMap, type ScoringParams, API_BASE } from "./api";
+import { fetchBest, fetchSeatMap, type ScoringParams } from "./api";
 import type { BestResponse, ScoredSeatMap, Session } from "./types";
 import { chainLabel, formatLabel, formatTime, largeFormatOnly, withinWindow } from "./format";
 
@@ -147,10 +147,10 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark">◐</span>
-          <span className="brand__name">
+          <span className="brand__mark" aria-hidden="true">◐</span>
+          <h1 className="brand__name">
             AusCinema <b>Seat Finder</b>
-          </span>
+          </h1>
         </div>
         <div className="modetoggle" role="tablist" aria-label="Search mode">
           <button
@@ -216,7 +216,6 @@ export function App() {
           />
           <span>Large format only</span>
         </label>
-        <p className="api-base">API · {API_BASE || "same-origin (proxy)"}</p>
       </div>
 
       {error && (

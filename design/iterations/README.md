@@ -51,6 +51,5 @@ render check with zero console errors.
 
 Exploration only, and a deliberate starting point rather than a finished system - this is me taking a
 backend-leaning project and pushing the front end further, with the intent to keep developing the
-chosen direction until it feels like my own. None of these are wired into the production app
-(`apps/web`) yet; the shipped UI is the locked v1 documented in [`../DESIGN.md`](../DESIGN.md). G is
-the current front-runner to take forward.
+chosen direction until it feels like my own. Direction G was taken forward: the app's current look
+grew from it and is documented in [`../DESIGN.md`](../DESIGN.md).
