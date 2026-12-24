@@ -76,14 +76,16 @@ export interface CatalogTitle {
 // Local mirror, same rationale as the block above: kept independent of the (parallel, not-yet-live)
 // API package so the web build never couples to its internals.
 
-/** Exhaustive per the contract (§3) — never a 6th "beyond horizon" value; that distinction is
- *  copy-only, derived client-side from `horizonDate`/`maxCachedDate` (§3.1). */
+/** The API sends the first five, exhaustive per the contract (§3) — never a "beyond horizon" value;
+ *  that distinction is copy-only, derived client-side from `horizonDate`/`maxCachedDate` (§3.1). */
 export type AvailabilityState =
   | "good-block"
   | "no-qualifying-block"
   | "sold-held-now"
   | "stale"
-  | "not-cached";
+  | "not-cached"
+  /** CLIENT-ONLY, never sent by the API: the day had sessions and all have started (film.ts). */
+  | "all-started";
 
 export interface AvailabilityDate {
   date: string; // YYYY-MM-DD

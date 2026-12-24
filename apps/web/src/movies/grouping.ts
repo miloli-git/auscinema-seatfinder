@@ -1,46 +1,89 @@
-// Trivial-equality title grouping for Screen 0 (contract §3): display-only, never changes a
-// movieKey. Grouped rows still carry their own distinct movieKeys — picking a grouped title still
-// means picking one specific chain's option.
+// One film across chains (#61). Display-side only: every entry keeps its own movieKey, and nothing
+// here is fuzzy. Words are never dropped, so "(Hindi)" or "Marathon" keeps a version apart.
 
+import { TITLE_OVERRIDES, type TitleOverride } from "./titleOverrides";
 import type { CatalogTitle } from "./types";
 
-/** trim, lowercase, collapse whitespace — no fuzzy matching, no punctuation stripping beyond that. */
+/**
+ * Case, spaces, apostrophes, hyphens and punctuation removed as differences: "Disney’s Hexed" and
+ * "Disney's Hexed" match, as do "Focker-in-Law" and "Focker In-Law". A title made only of symbols
+ * keeps them, so it cannot match every other one.
+ */
 export function normalizeTitle(title: string): string {
-  return title.trim().toLowerCase().replace(/\s+/g, " ");
+  const plain = title.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  const words = plain
+    .replace(/['’‘ʼ`´]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+  return words || plain;
 }
 
 export interface TitleGroup {
-  /** normalized title, used only as the grouping key */
+  /** Unique per group. The normalised title, plus the movieKey for a chain's extra entry. */
   key: string;
-  /** first entry's raw title, used for display */
+  /** first entry's title, used for display */
   displayTitle: string;
   entries: CatalogTitle[];
 }
 
-/** Groups titles that are trivially equal after normalization; everything else stays its own row. */
-export function groupTitles(titles: CatalogTitle[]): TitleGroup[] {
-  const groups = new Map<string, TitleGroup>();
-  const order: string[] = [];
-  for (const t of titles) {
-    const key = normalizeTitle(t.title);
-    let g = groups.get(key);
-    if (!g) {
-      g = { key, displayTitle: t.title, entries: [] };
-      groups.set(key, g);
-      order.push(key);
-    }
-    g.entries.push(t);
-  }
-  return order.map((k) => {
-    const g = groups.get(k);
-    if (!g) throw new Error(`unreachable: missing group for key ${k}`);
-    return g;
-  });
+interface Bucket {
+  entries: CatalogTitle[];
+  sameChain: boolean;
 }
 
-/** Case-insensitive substring match against a group's display title (Screen 0 text search). */
+/** The busiest entry of a chain is its main listing; the movieKey settles ties whatever the order. */
+function isMainListing(a: CatalogTitle, b: CatalogTitle): boolean {
+  return a.sessionCount !== b.sessionCount ? a.sessionCount > b.sessionCount : a.movieKey < b.movieKey;
+}
+
+/**
+ * Groups one film's entries across chains. Two entries from the same chain stay separate unless an
+ * override allows it: the busiest joins the other chains and the rest become their own groups.
+ */
+export function groupTitles(
+  titles: readonly CatalogTitle[],
+  overrides: readonly TitleOverride[] = TITLE_OVERRIDES,
+): TitleGroup[] {
+  const canonical = new Map<string, { key: string; sameChain: boolean }>();
+  for (const o of overrides) {
+    const keys = o.titles.map(normalizeTitle);
+    for (const k of keys) canonical.set(k, { key: keys[0]!, sameChain: o.sameChain ?? false });
+  }
+
+  const buckets = new Map<string, Bucket>();
+  for (const t of titles) {
+    const normalized = normalizeTitle(t.title);
+    const match = canonical.get(normalized);
+    // A blank title says nothing about which film it is, so it never matches another blank one.
+    const key = normalized === "" ? t.movieKey : (match?.key ?? normalized);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.entries.push(t);
+    else buckets.set(key, { entries: [t], sameChain: match?.sameChain ?? false });
+  }
+
+  const groups: TitleGroup[] = [];
+  for (const [key, { entries, sameChain }] of buckets) {
+    const main = new Map<string, CatalogTitle>();
+    for (const e of entries) {
+      const current = main.get(e.chain);
+      if (!current || isMainListing(e, current)) main.set(e.chain, e);
+    }
+    const joined = sameChain ? entries : entries.filter((e) => main.get(e.chain) === e);
+    groups.push({ key, displayTitle: joined[0]!.title.trim(), entries: joined });
+    for (const e of entries) {
+      if (!joined.includes(e)) groups.push({ key: `${key}#${e.movieKey}`, displayTitle: e.title.trim(), entries: [e] });
+    }
+  }
+  return groups;
+}
+
+/** Matches any chain's spelling of the film, with or without its punctuation (Screen 0 search). */
 export function matchesSearch(group: TitleGroup, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return group.displayTitle.toLowerCase().includes(q);
+  const raw = query.trim().toLowerCase();
+  if (!raw) return true;
+  const normalized = normalizeTitle(query);
+  return group.entries.some(
+    (e) => e.title.toLowerCase().includes(raw) || normalizeTitle(e.title).includes(normalized),
+  );
 }

@@ -18,7 +18,7 @@ describe("groupSessionCount", () => {
   it("sums sessionCount across a group's entries", () => {
     const [group] = groupTitles([
       title({ movieKey: "event:1", title: "Dune: Part Two", sessionCount: 12 }),
-      title({ movieKey: "village:1", title: "dune: part two", sessionCount: 4 }),
+      title({ chain: "village", movieKey: "village:1", title: "dune: part two", sessionCount: 4 }),
     ]);
     if (!group) throw new Error("expected a group");
     expect(groupSessionCount(group)).toBe(16);
@@ -29,7 +29,7 @@ describe("sortGroups", () => {
   const groups = groupTitles([
     title({ movieKey: "event:1", title: "The Odyssey", sessionCount: 6 }),
     title({ movieKey: "event:2", title: "Dune: Part Two", sessionCount: 12 }),
-    title({ movieKey: "village:2", title: "dune: part two", sessionCount: 4 }), // groups with above
+    title({ chain: "village", movieKey: "village:2", title: "dune: part two", sessionCount: 4 }), // groups with above
     title({ movieKey: "event:3", title: "Backrooms", sessionCount: 2 }),
   ]);
 
