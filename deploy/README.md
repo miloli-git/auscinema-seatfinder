@@ -18,7 +18,8 @@ Open `http://localhost:8080` (or whatever `SITE_ADDRESS` / `WEB_PORT` you set).
 That builds the images from your checkout. To run a published release instead, set
 `SEATFINDER_VERSION` in `.env` to one of the
 [releases](https://github.com/miloli-git/auscinema-seatfinder/releases) and leave out `--build`. The
-published images are for x86-64; on ARM, build from source.
+published images are for x86-64; on ARM, build from source. If you deploy with the script below, leave
+`SEATFINDER_VERSION` out of `.env`: the script keeps the version itself.
 
 The bottom of the page shows the running version, and so do `/healthz` and the first line
 `docker compose logs refresh` prints after a start.
@@ -37,15 +38,15 @@ bash scripts/deploy.sh 1.1.0
 **A deploy always covers `api`, `web` and `refresh` together, because they share code.** Rebuilding
 only some of them leaves the others running old behaviour without any error. If you use the optional
 `watcher`, recreate it afterwards from `deploy/` on the server:
-`SEATFINDER_VERSION=1.1.0 docker compose --profile alerts up -d --no-deps watcher`.
+`docker compose --profile alerts up -d --no-deps watcher`.
 
 What the script does, in order:
 
 1. Notes which version is running, in `deploy/.deployed`.
 2. Pulls the two images. If the pull is refused, it builds them on the server from the same tag.
 3. Moves the server's checkout to the tag and applies the schema.
-4. Recreates `api`, `refresh` and `web`, waits until they are healthy, and checks that all three
-   report the new version.
+4. Pins the version in `deploy/docker-compose.override.yml`, recreates `api`, `refresh` and `web`,
+   and checks that all three report the new version and then run for 30 seconds without a restart.
 
 If anything fails before step 4, the running site is untouched. If step 4 fails, the script exits
 non-zero and prints the command that goes back.
@@ -53,6 +54,11 @@ non-zero and prints the command that goes back.
 - **Rolling back** is the same command with the older version. The database and its cache stay as they
   are: schema changes only ever add, so older code runs on a newer schema.
 - Running the same deploy twice recreates nothing.
+- **After changing `.env`**, run the same deploy again, or `docker compose up -d` in `deploy/` on the
+  server. Both stay on the deployed version, because Compose reads the pin file by itself. Even
+  `--build` does not leave the release: delete the pin file first to build from source.
+- If you have an override file of your own, the script leaves it alone and cannot pin the version. It
+  says so. Then apply `.env` changes with the script only.
 - The checkout is left on the tag, not on a branch. Your `.env`, `refdata/` and untracked files are
   never touched, and an edited tracked file stops the deploy.
 - The health check asks the `web` container on port 8080 without signing in. Keep

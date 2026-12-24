@@ -64,12 +64,13 @@ function server() {
   release("1.1.0");
   release("1.2.0");
   release("1.3.0", { tag: "v1.3.1" });
+  release("1.4.0");
 
   writeFileSync(join(checkout, "deploy/.env"), "POSTGRES_PASSWORD=keep-me\n");
   mkdirSync(join(checkout, "deploy/refdata"));
   writeFileSync(join(checkout, "deploy/refdata/cinemas.au.json"), "[]");
   for (const name of ["api", "web", "refresh"]) writeFileSync(join(state, "containers", name), `deploy-${name}\n`);
-  writeFileSync(join(state, "images"), "");
+  writeFileSync(join(state, "images"), "deploy-api\ndeploy-web\ndeploy-refresh\n");
 
   const read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
   return {
@@ -80,6 +81,15 @@ function server() {
     log: (name) => read(join(state, name)),
     file: (name) => read(join(checkout, name)),
     edit: (name, text) => writeFileSync(join(checkout, name), text),
+    pull: (ref) => git(checkout, "fetch", "-q", "--tags") + git(checkout, "merge", "-q", "--ff-only", ref),
+    /** Runs a command as the owner would, in deploy/ on the server. */
+    onServer: (command) => {
+      const run = bash(`cd "${posix(join(checkout, "deploy"))}" && ${command}`, {
+        FAKE_STATE: posix(state),
+        SEATFINDER_VERSION: "",
+      });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+    },
     running: () => ["api", "refresh", "web"].map((name) => read(join(state, "containers", name)).trim()),
     deploy: (version) => {
       const run = bash(`exec bash "${posix(join(SCRIPTS, "deploy.sh"))}" ${version}`, {
@@ -142,6 +152,67 @@ for (const service of ["api", "web", "refresh"]) {
     const back = s.deploy("1.1.0");
     assert.equal(back.status, 0, back.out);
     assert.deepEqual(s.running(), imagesOf("1.1.0"));
+  });
+}
+
+for (const service of ["api", "web", "refresh"]) {
+  test(`fails when ${service} answers but keeps restarting`, () => {
+    const s = server();
+    s.deploy("1.1.0");
+    s.flag(`crashing-${service}-1.2.0`);
+    const { status, out } = s.deploy("1.2.0");
+    assert.equal(status, 1, out);
+    assert.match(out, /1\.2\.0 is not healthy/);
+    assert.match(out, /deploy\.sh 1\.1\.0\n/);
+    assert.doesNotMatch(s.file("deploy/.deployed"), /1\.2\.0/);
+  });
+}
+
+for (const problem of ["broken-api", "crashing-refresh"]) {
+  test(`a version left ${problem} is not the way back from the next one`, () => {
+    const s = server();
+    s.deploy("1.1.0");
+    s.flag(`${problem}-1.2.0`);
+    assert.equal(s.deploy("1.2.0").status, 1);
+    s.flag("broken-web-1.4.0");
+    const { status, out } = s.deploy("1.4.0");
+    assert.equal(status, 1, out);
+    assert.match(out, /deploy\.sh 1\.1\.0\n/);
+  });
+}
+
+test("a plain docker compose up on the server stays on the deployed version", () => {
+  const s = server();
+  for (const version of ["1.1.0", "1.2.0", "1.1.0"]) {
+    assert.equal(s.deploy(version).status, 0);
+    s.onServer("docker compose -p deploy up -d");
+    assert.deepEqual(s.running(), imagesOf(version));
+  }
+});
+
+test("an override file the owner wrote is kept, and the deploy says it did not pin", () => {
+  const s = server();
+  s.edit("deploy/compose.override.yml", "services: {}\n");
+  const { status, out } = s.deploy("1.1.0");
+  assert.equal(status, 0, out);
+  assert.match(out, /compose\.override\.yml is yours, so 1\.1\.0 is not pinned/);
+  assert.equal(s.file("deploy/compose.override.yml"), "services: {}\n");
+  assert.equal(s.file("deploy/docker-compose.override.yml"), "");
+});
+
+for (const pulled of [false, true]) {
+  test(`the printed way back to hand-built images works${pulled ? " when the checkout has moved past them" : ""}`, () => {
+    const s = server();
+    if (pulled) s.pull("v1.1.0");
+    s.flag("broken-api-1.2.0");
+    const { status, out } = s.deploy("1.2.0");
+    assert.equal(status, 1, out);
+    s.onServer(out.match(/^ {2}(ssh .*)$/m)[1]);
+    const local = [`${IMAGE}-api:local`, `${IMAGE}-api:local`, `${IMAGE}-web:local`];
+    assert.deepEqual(s.running(), pulled ? local : ["deploy-api", "deploy-refresh", "deploy-web"]);
+    if (pulled) assert.match(s.log("docker.log"), /^tag deploy-api \S+-api:local$/m);
+    s.onServer("docker compose -p deploy up -d");
+    assert.deepEqual(s.running(), pulled ? local : ["deploy-api", "deploy-refresh", "deploy-web"]);
   });
 }
 

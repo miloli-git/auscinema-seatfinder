@@ -30,6 +30,10 @@ set -euo pipefail
 
 IMAGE=ghcr.io/miloli-git/auscinema-seatfinder
 HISTORY=.deployed
+# Compose reads this file by itself, so a plain `docker compose up` on the server stays on the release.
+PIN=docker-compose.override.yml
+PIN_MARK="# Written by scripts/deploy.sh"
+WATCH_SECONDS=30
 
 say() { echo "deploy: $*"; }
 
@@ -68,15 +72,67 @@ all_report() {
     compose exec -T web wget -qO /dev/null http://127.0.0.1:8080/catalog 2>/dev/null
 }
 
+inspect_all() { docker inspect --format "$1" $(compose ps -aq api refresh web) 2>/dev/null; }
+
+# A crashing worker answers between restarts, so its start time has to stay the same as well.
+is_steady() {
+  local format='{{.Id}} {{.State.Status}} {{.State.StartedAt}}' before
+  all_report "$1" && before=$(inspect_all "$format") || return 1
+  [ "$(grep -c ' running ' <<<"$before")" -eq 3 ] || return 1
+  sleep "$WATCH_SECONDS"
+  all_report "$1" && [ "$(inspect_all "$format")" = "$before" ]
+}
+
 wait_until_healthy() {
   local deadline=$((SECONDS + timeout))
-  until all_report "$version"; do
+  until is_steady "$version"; do
     [ "$SECONDS" -lt "$deadline" ] || return 1
     sleep 2
   done
-  # A worker that keeps restarting can answer once, so ask again.
-  sleep 3
-  all_report "$version"
+}
+
+# An override file the owner wrote. Compose reads only one, so ours must not compete with it.
+own_override() {
+  local file
+  for file in {docker-,}compose.override.{yml,yaml}; do
+    if [ -f "$file" ] && ! grep -qF "$PIN_MARK" "$file"; then
+      echo "$file"
+      return
+    fi
+  done
+}
+
+pin_version() {
+  local own service
+  own=$(own_override)
+  if [ -n "$own" ]; then
+    [ "$own" = "$PIN" ] || rm -f "$PIN"
+    say "$own is yours, so $version is not pinned. Apply .env changes with this script, not a plain docker compose up" >&2
+    return
+  fi
+  {
+    echo "$PIN_MARK. Keeps every service on the deployed release. Delete it to build from source."
+    echo "services:"
+    for service in api refresh ingester watcher web; do
+      echo "  $service:"
+      # Without the reset, --build would put this checkout's code under the release's name.
+      echo "    build: !reset null"
+      if [ "$service" = web ]; then echo "    image: $IMAGE-web:$version"; else echo "    image: $IMAGE-api:$version"; fi
+    done
+  } >"$PIN"
+}
+
+# The checkout may already name versioned images while older hand-built ones run. Give those the
+# name it asks for, or the way back would look for images that do not exist.
+keep_hand_built() {
+  local service id
+  git show HEAD:deploy/docker-compose.yml | grep -F SEATFINDER_VERSION >/dev/null || return 0
+  for service in api web; do
+    id=$(compose ps -q "$service")
+    [ -n "$id" ] || continue
+    docker tag "$(docker inspect --format '{{.Image}}' "$id")" "$IMAGE-$service:local" ||
+      stop_unchanged "the running $service image could not be kept"
+  done
 }
 
 # Keeps the last version known to work, so a repeated failure never offers itself as the way back.
@@ -84,16 +140,18 @@ record_running() {
   local current=$1
   [ -n "$current" ] && [ "$current" != "$version" ] && [ "$current" != "$(last_deployed)" ] || return 0
   if is_version "$current"; then
-    all_report "$current" || return 0
+    is_steady "$current" || return 0
   elif [ -s "$HISTORY" ] && git describe --exact-match --tags --match 'v*' HEAD >/dev/null 2>&1; then
     # An earlier deploy stopped half way: this commit is not what the running images came from.
     return 0
+  else
+    keep_hand_built
   fi
   echo "$current" >>"$HISTORY"
 }
 
 print_rollback() {
-  local target settings
+  local target settings unpin=
   target=$(grep -vxF "$version" "$HISTORY" 2>/dev/null | tail -n 1) || true
   if [ -z "$target" ]; then
     say "there is no earlier version on this server to go back to" >&2
@@ -105,7 +163,8 @@ print_rollback() {
     [ "$project" = deploy ] || settings+=$(printf ' SEATFINDER_PROJECT=%q' "$project")
     echo "  $settings bash scripts/deploy.sh $target" >&2
   else
-    printf "  ssh %q '%s'\n" "$host" "cd $(printf %q "$path") && git checkout --detach ${target#commit:} && cd deploy && docker compose -p $project up -d --no-deps --no-build api refresh web" >&2
+    [ -n "$(own_override)" ] || unpin="rm -f deploy/$PIN && "
+    printf "  ssh %q '%s'\n" "$host" "cd $(printf %q "$path") && ${unpin}git checkout --detach ${target#commit:} && cd deploy && docker compose -p $project up -d --no-deps --no-build api refresh web" >&2
   fi
 }
 
@@ -163,9 +222,12 @@ main() {
     stop_unchanged "the schema step failed"
   fi
 
+  pin_version
+  say "starting $version, then watching it for $WATCH_SECONDS seconds"
   if ! compose up -d --no-deps --no-build --pull never api refresh web || ! wait_until_healthy; then
     read_reports
     say "$version is not healthy: api=${api:-no answer} web=${web:-no answer} refresh=${refresh:-no answer}" >&2
+    inspect_all '  {{index .Config.Labels "com.docker.compose.service"}}: {{.State.Status}}, restarted {{.RestartCount}} times' >&2 || true
     print_rollback
     exit 1
   fi

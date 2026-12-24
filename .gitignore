@@ -20,6 +20,7 @@ playwright-report/
 deploy/.env
 deploy/watch.config.json
 deploy/.deployed
+deploy/docker-compose.override.yml
 
 # local-only review output (never publish; issues are the public record)
 reviews/
