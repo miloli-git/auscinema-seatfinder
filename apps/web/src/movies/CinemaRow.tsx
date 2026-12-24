@@ -14,18 +14,18 @@ import type { Option } from "./types";
 interface Props {
   row: CinemaRowData;
   selectedSessionId: string | null;
-  onSelect: (option: Option) => void;
+  onSelect: (option: Option, fromKeyboard: boolean) => void;
 }
 
 const partyOf = (o: Option): number => o.effectiveParty ?? 1;
 
-/** Filled when the whole party sits together, outlined when the score is for a smaller block. */
+/** Filled when the whole party sits together. "92 for 2 of 4" is a score for part of the party. */
 function Score({ option }: { option: Option }) {
   if (option.bestBlockScore === null) return <span className="score score--none">–</span>;
   if (!hasGoodSeats(option)) {
     return (
       <span className="score score--part">
-        {option.bestBlockScore} for {option.togetherCount}
+        {option.bestBlockScore} for {option.togetherCount} of {partyOf(option)}
       </span>
     );
   }
@@ -71,7 +71,7 @@ export function CinemaRow({ row, selectedSessionId, onSelect }: Props) {
         className="sess cinemarow__lead"
         data-session={lead.sessionId}
         aria-pressed={selectedSessionId === lead.sessionId}
-        onClick={() => onSelect(lead)}
+        onClick={(e) => onSelect(lead, e.detail === 0)}
       >
         <span className="cinemarow__main">
           <span className="sess__time">{formatTime(lead.startsAt)}</span>
@@ -102,7 +102,7 @@ export function CinemaRow({ row, selectedSessionId, onSelect }: Props) {
                   data-old={o.freshness.state === "stale" || undefined}
                   aria-pressed={selectedSessionId === o.sessionId}
                   aria-label={spokenChip(o)}
-                  onClick={() => onSelect(o)}
+                  onClick={(e) => onSelect(o, e.detail === 0)}
                 >
                   <span className="time__clock">{formatTime(o.startsAt)}</span>
                   {format && <span className="time__format">{format.label}</span>}

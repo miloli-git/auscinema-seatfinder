@@ -12,7 +12,7 @@ export interface CinemaRowData {
 /** One row per cinema for one day's sessions. The sort picks each lead, and the leads order the rows. */
 export function cinemaRows(dayOptions: readonly Option[], lens: Lens): CinemaRowData[] {
   const rows = new Map<string, CinemaRowData>();
-  for (const o of applyLens([...dayOptions], lens).options) {
+  for (const o of applyLens(dayOptions, lens)) {
     const key = `${o.chain}:${o.cinemaId}`;
     const row = rows.get(key);
     if (row) row.others.push(o);

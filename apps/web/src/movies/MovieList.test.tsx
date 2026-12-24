@@ -24,7 +24,7 @@ function renderList(titles: CatalogTitle[]) {
 describe("MovieList", () => {
   it("shows a film on two chains as one button that names both, and picks the whole film", () => {
     const onSelect = renderList(TITLES);
-    fireEvent.click(screen.getByRole("button", { name: /Dune: Part Two.*Event Cinemas, Village · 16 sessions/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Dune: Part Two Event Cinemas, Village" }));
     expect(onSelect.mock.calls[0]![0].entries.map((e: CatalogTitle) => e.movieKey)).toEqual(["event:555", "village:555"]);
     expect(document.querySelectorAll(".movielist__grid button")).toHaveLength(2);
   });
@@ -40,14 +40,14 @@ describe("MovieList", () => {
       <MovieList titles={TITLES} cinemas={cinemas} onSelect={vi.fn()} onSearchLive={onSearchLive} />,
     );
     expect(screen.getByText(/Covers Event Cinemas: George Street, Parramatta\. Hoyts: Broadway\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Search any other cinema" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search another cinema" }));
     expect(onSearchLive).toHaveBeenCalled();
 
     rerender(<MovieList titles={TITLES} cinemas={cinemas.slice(0, 1)} onSelect={vi.fn()} onSearchLive={onSearchLive} />);
     expect(screen.queryByText(/Broadway/)).toBeNull();
     rerender(<MovieList titles={TITLES} cinemas={[]} onSelect={vi.fn()} onSearchLive={onSearchLive} />);
     expect(screen.queryByText(/Covers/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Search any other cinema" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search another cinema" })).toBeInTheDocument();
   });
 
   it("shows non-matching titles as their own separate row", () => {
@@ -64,7 +64,7 @@ describe("MovieList", () => {
 
   it("shows an honest empty state when the catalog has no titles", () => {
     renderList([]);
-    expect(screen.getByText(/no cached titles yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/no films loaded yet/i)).toBeInTheDocument();
   });
 
   // #84: a blank cached title used to fall back to the raw movieKey (e.g. "hoyts:HO00010001");

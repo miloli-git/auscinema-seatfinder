@@ -23,7 +23,7 @@ that shape this app are listed under [Floors](#floors). The look is Seat Finder'
 | Text | `--ink` `#000000`, `--ink-2` `#333333`, `--muted` `#666666` | Reading, second line, labels |
 | Lines | `--line`, `--line-2` | Black at 10% and 18%. No solid hex on a border |
 | Selected | `--berry` `#a8133a`, with `--blush` `#f6e3e6` behind a selected card | Berry marks the selected item and nothing else. Links, focus, values and scores are not berry |
-| Highlight | `--accent` `#ffaa18` | Primary button hover, premium format tags, the block of seats together |
+| Highlight | `--accent` `#ffaa18` | Primary button hover, premium format tags |
 | Chain | `--chain-event` `#d61023`, `--chain-hoyts` `#cd242c`, `--chain-reading` `#e03131`, `--chain-village` `#e5181f` | Seat map header and its Book button. White text reaches 4.5:1 on each |
 | Auditorium | `--pit` `#14171a`, `--pit-text`, `--pit-muted` | The only dark area: screen, seats and legend |
 | Poster captions | `--block-*` | One colour per film, always the same one. White text, black on mustard |
@@ -44,7 +44,9 @@ picks the step.
 - Weak seats can be booked, so they must stay visible: at least 2.68:1 on the room and 2.13:1 against a
   sold seat. `apps/web/src/ramp.test.ts` checks both.
 - A sold seat is grey with a diagonal hatch, never red, so it does not depend on colour.
-- A best pick has a white outline. A block of seats together has an amber one inside it.
+- One pick is outlined in white: the best seat for one person, or the best block for a party, never
+  both. The line above the screen names the seats. A search of another cinema outlines as many single
+  seats as its form asks for.
 - The top step on white is maroon, not berry, so a high score never looks selected.
 
 ## Type
@@ -64,15 +66,23 @@ picks the step.
 
 ## Layout
 
-- One column on phones. The page never scrolls sideways at 360px; the seat map, the date strips and the
-  Seats together grid scroll inside their own box.
+- One column on phones. The page never scrolls sideways at 360px; the seat map and the day strip
+  scroll inside their own box.
 - Day strips stay on one scrolling line.
 - The film screen shows one day, with one row per cinema: its best session under the chosen sort, then
-  the other times by the clock. Each time carries its format and score. A dashed score such as "80 for 2"
-  is for a smaller block than the party, and a dash means no good seats. On phones the other times scroll
+  the other times by the clock. Each time carries its format and score. A dashed score such as "80 for
+  2 of 4" is for a smaller block than the party, and a dash means no good seats. On phones the other times scroll
   on one line. From 980px they wrap, and the seat map sits beside the cinemas.
-- On phones Book is fixed to the bottom, with the session it books. Wider screens have it in the header.
-- Seat tiles are 22px, wider for recliners and daybeds. They are a picture, not buttons.
+- Below 980px a chosen time opens its seats in a full-screen dialog. Close and Escape return to the
+  same time in the list. The dialog adds no history entry, so going back leaves the site. From 980px
+  choosing a time never moves the page, so in a short window the map may start partly below it.
+- There Book is fixed to the bottom, with the session it books. Wider screens have it in the header.
+- The whole room fits the width. Seat tiles are 22px at most, wider for recliners and daybeds, and never
+  under 7px: a wider room scrolls sideways inside the map and opens centred on the pick. A
+  room taller than its box opens scrolled to the pick, and the line that names it stays above the map.
+  Seats are a picture, not buttons.
+- There are no tabs. The film list is the one way in, and "Search another cinema" sits under its search
+  box.
 
 ## Floors
 

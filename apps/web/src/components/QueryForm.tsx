@@ -197,8 +197,6 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
 
   return (
     <form className="form" onSubmit={submit}>
-      <h2 className="form__title">Find a seat</h2>
-
       <label className="field">
         <span>Chain</span>
         <select value={values.chain} onChange={(e) => switchChain(e.target.value)}>

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { QueryForm, DEFAULTS, type FormValues } from "./components/QueryForm";
 import { SessionCard } from "./components/SessionCard";
 import { SeatMapView } from "./components/SeatMapView";
 import { SiteFooter } from "./components/SiteFooter";
 import { StickyBook } from "./components/StickyBook";
-import { TogetherView } from "./components/TogetherView";
 import { MovieFirstView } from "./movies/MovieFirstView";
 import { fetchBest, fetchSeatMap, type ScoringParams } from "./api";
 import type { BestResponse, ScoredSeatMap, Session } from "./types";
@@ -20,12 +20,10 @@ function scoringOf(v: FormValues): ScoringParams {
   };
 }
 
-type Mode = "movies" | "best" | "together";
+type Mode = "films" | "search";
 
 export function App() {
-  // "movies" (the new movie-first entry, #47a) is the new default landing screen. The old
-  // together/best two-tab UI stays fully intact and reachable via its own tabs — unretired.
-  const [mode, setMode] = useState<Mode>("movies");
+  const [mode, setMode] = useState<Mode>("films");
   const [values, setValues] = useState<FormValues>(DEFAULTS);
   const [result, setResult] = useState<BestResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -141,6 +139,13 @@ export function App() {
     }
   };
 
+  const searchHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const openSearch = (): void => {
+    flushSync(() => setMode("search"));
+    document.documentElement.scrollTop = 0;
+    searchHeadingRef.current?.focus({ preventScroll: true });
+  };
+
   const sel = selectedRanked?.session;
 
   return (
@@ -152,54 +157,29 @@ export function App() {
             AusCinema <b>Seat Finder</b>
           </h1>
         </div>
-        <div className="modetoggle" role="tablist" aria-label="Search mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "movies"}
-            className={`btn btn--ghost${mode === "movies" ? " btn--on" : ""}`}
-            onClick={() => setMode("movies")}
-          >
-            Movies
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "together"}
-            className={`btn btn--ghost${mode === "together" ? " btn--on" : ""}`}
-            onClick={() => setMode("together")}
-          >
-            Seats together
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "best"}
-            className={`btn btn--ghost${mode === "best" ? " btn--on" : ""}`}
-            onClick={() => setMode("best")}
-          >
-            Best seat
-          </button>
-        </div>
-        {mode === "best" && (
-          <button
-            type="button"
-            className="btn btn--ghost"
-            aria-expanded={refineOpen}
-            onClick={() => setRefineOpen((o) => !o)}
-          >
-            <span className="crumb">{summary || "Set up a search"}</span>
-            <span aria-hidden="true">· Refine {refineOpen ? "▴" : "▾"}</span>
-          </button>
-        )}
       </header>
 
-      {mode === "movies" && <MovieFirstView onSearchLive={() => setMode("best")} />}
+      {mode === "films" && <MovieFirstView onSearchLive={openSearch} />}
 
-      {mode === "together" && <TogetherView />}
-
-      {mode === "best" && (
+      {mode === "search" && (
         <>
+      <div className="movieforward__head searchhead">
+        <button type="button" className="btn btn--ghost" onClick={() => setMode("films")}>
+          ← Films
+        </button>
+        <h2 className="movieforward__title" tabIndex={-1} ref={searchHeadingRef}>
+          Search another cinema
+        </h2>
+      </div>
+      <button
+        type="button"
+        className="btn btn--ghost searchcrumb"
+        aria-expanded={refineOpen}
+        onClick={() => setRefineOpen((o) => !o)}
+      >
+        <span className="crumb">{summary || "Set up a search"}</span>
+        <span aria-hidden="true">· Refine {refineOpen ? "▴" : "▾"}</span>
+      </button>
       <div className="refine" hidden={!refineOpen}>
         <QueryForm
           values={values}
@@ -232,8 +212,8 @@ export function App() {
             <strong>Find a great seat.</strong>
           </p>
           <p className="hint">
-            Pick a chain, one or more cinemas, a date and a movie above, then search. Every session is
-            ranked by its best available seat, with a heat-mapped seat plan.
+            This asks the cinema directly, so it also works for Village and for cinemas the film list does
+            not cover. Pick a chain, one or more cinemas, a date and a movie above, then search.
           </p>
         </div>
       )}

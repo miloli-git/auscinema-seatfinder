@@ -1,45 +1,28 @@
-import { act, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { OptionSeatMapPanel } from "./OptionSeatMapPanel";
 import type { Option } from "./types";
 import type { ScoredSeatMap, Seat } from "../types";
-
-/** Flush pending promise microtasks under fake timers (no real `setTimeout` involved in the
- *  component itself, so a couple of resolved-promise ticks is enough to settle the fetch effects). */
-async function flush(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
-
-/**
- * #46 fix (item 4/6): the seat-map fetch effect used to list `party`/`minScore` as live
- * dependencies, so every debounced slider tweak re-fired a LIVE /seatmap call (a real upstream
- * chain fetch every time — the RCA's 429 source). This asserts the fetch fires exactly once per
- * selected session across a run of minScore/party changes, and that the "together" highlight still
- * updates (derived client-side, no new fetch).
- */
 
 function seat(over: Partial<Seat> & { id: string; row: number; col: number }): Seat {
   return { rowLabel: "A", status: "available", areaId: "area1", ...over };
 }
 
+/** Row A is one good seat between poor ones. Row B holds the only good run of three. */
 function scoredMap(): ScoredSeatMap {
-  const seats: Seat[] = [
-    seat({ id: "A1", rowLabel: "A", row: 0, col: 1 }),
-    seat({ id: "A2", rowLabel: "A", row: 0, col: 2 }),
-  ];
+  const row = (label: string, index: number, scores: number[]) =>
+    scores.map((score, i) => ({
+      seat: seat({ id: `${label}${i + 1}`, rowLabel: label, row: index, col: i + 1 }),
+      score,
+    }));
+  const scored = [...row("A", 0, [60, 95, 60, 60]), ...row("B", 1, [70, 80, 85, 90])];
   return {
     chain: "event",
     sessionId: "evt-9001",
     areas: [{ id: "area1", name: "Stalls", kind: "standard" }],
-    seats,
+    seats: scored.map((s) => s.seat),
     geometryConfidence: "exact",
-    scored: [
-      { seat: seats[0]!, score: 90 }, // qualifies at minScore 74 and 90
-      { seat: seats[1]!, score: 60 }, // qualifies only at minScore 50
-    ],
+    scored,
   };
 }
 
@@ -62,97 +45,51 @@ const OPTION: Option = {
   bookingUrl: "https://example.test/book",
 };
 
-describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+describe("OptionSeatMapPanel", () => {
+  const outlined = (container: HTMLElement): string[] =>
+    [...container.querySelectorAll<HTMLElement>("[data-best], [data-highlight]")].map((el) => el.dataset.seatId!);
 
-  it("fetches the seat map exactly once across a run of minScore changes for the same session", async () => {
+  it("outlines one best seat for one person and the best block for more, without another request", async () => {
+    // Every /seatmap call reaches the cinema chain.
     const fetchSeatMap = vi.fn().mockResolvedValue(scoredMap());
-
-    const { rerender, container } = render(
-      <OptionSeatMapPanel
-        option={OPTION}
-        party={1}
-        minScore={90}
-        onClose={() => {}}
-        fetchSeatMap={fetchSeatMap}
-      />,
+    const panel = (party: number, minScore: number) => (
+      <OptionSeatMapPanel option={OPTION} party={party} minScore={minScore} onClose={() => {}} fetchSeatMap={fetchSeatMap} />
     );
+    const { container, rerender } = render(panel(1, 74));
+    expect(await screen.findByText("Best seat: A2, score 95")).toBeInTheDocument();
+    expect(outlined(container)).toEqual(["A2"]);
 
-    await flush();
-    expect(fetchSeatMap).toHaveBeenCalledTimes(1);
-    expect(container.querySelector(".hero__msg")).toBeNull();
+    rerender(panel(3, 74));
+    expect(screen.getByRole("status")).toHaveTextContent("Best 3 together: B2 to B4, score 85");
+    expect(outlined(container)).toEqual(["B2", "B3", "B4"]);
 
-    // At minScore 90, only the score-90 seat qualifies for a size-1 block.
-    expect(container.querySelector('[data-seat-id="A1"]')?.hasAttribute("data-highlight")).toBe(true);
-    expect(container.querySelector('[data-seat-id="A2"]')?.hasAttribute("data-highlight")).toBe(false);
+    rerender(panel(4, 74));
+    expect(screen.getByRole("status")).toHaveTextContent("No 4 free seats together score 74 or more right now");
+    expect(outlined(container)).toEqual([]);
 
-    // Simulate a run of debounced slider values, same session — must NOT re-fetch.
-    for (const minScore of [85, 74, 60, 50]) {
-      rerender(
-        <OptionSeatMapPanel
-          option={OPTION}
-          party={1}
-          minScore={minScore}
-          onClose={() => {}}
-          fetchSeatMap={fetchSeatMap}
-        />,
-      );
-      await flush();
-    }
-
-    // party=1 always highlights just the single best-scoring seat (A1), regardless of how far
-    // minScore drops — no new fetch across the whole run.
-    expect(container.querySelector('[data-seat-id="A1"]')?.hasAttribute("data-highlight")).toBe(true);
-    expect(fetchSeatMap).toHaveBeenCalledTimes(1);
-
-    // Party change to 2 (still same session, minScore 50 lets BOTH seats qualify) must derive a
-    // contiguous 2-seat block client-side — no new fetch.
-    rerender(
-      <OptionSeatMapPanel
-        option={OPTION}
-        party={2}
-        minScore={50}
-        onClose={() => {}}
-        fetchSeatMap={fetchSeatMap}
-      />,
-    );
-    await flush();
-    expect(container.querySelector('[data-seat-id="A1"]')?.hasAttribute("data-highlight")).toBe(true);
-    expect(container.querySelector('[data-seat-id="A2"]')?.hasAttribute("data-highlight")).toBe(true);
+    rerender(panel(4, 70));
+    expect(outlined(container)).toEqual(["B1", "B2", "B3", "B4"]);
     expect(fetchSeatMap).toHaveBeenCalledTimes(1);
   });
 
-  it("re-fetches when the selected session actually changes", async () => {
-    const fetchSeatMap = vi.fn().mockResolvedValue(scoredMap());
-
-    const { rerender } = render(
-      <OptionSeatMapPanel
-        option={OPTION}
-        party={1}
-        minScore={74}
-        onClose={() => {}}
-        fetchSeatMap={fetchSeatMap}
-      />,
+  it("asks again for another session, and never shows the last one's map or link meanwhile", async () => {
+    const fetchSeatMap = vi.fn().mockResolvedValueOnce(scoredMap()).mockReturnValueOnce(new Promise(() => {}));
+    const panel = (option: Option) => (
+      <OptionSeatMapPanel option={option} party={1} minScore={74} onClose={() => {}} fetchSeatMap={fetchSeatMap} />
     );
-    await flush();
-    expect(fetchSeatMap).toHaveBeenCalledTimes(1);
-
-    rerender(
-      <OptionSeatMapPanel
-        option={{ ...OPTION, sessionId: "evt-9002" }}
-        party={1}
-        minScore={74}
-        onClose={() => {}}
-        fetchSeatMap={fetchSeatMap}
-      />,
-    );
-    await flush();
-    expect(fetchSeatMap).toHaveBeenCalledTimes(2);
+    const { container, rerender } = render(panel(OPTION));
+    await screen.findByText(/^Best seat/);
+    rerender(panel({ ...OPTION, sessionId: "evt-9002", bookingUrl: "https://example.test/other" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading seat map…");
+    expect(container.querySelector(".grid")).toBeNull();
+    for (const link of screen.getAllByRole("link")) expect(link).toHaveAttribute("href", "https://example.test/other");
     expect(fetchSeatMap).toHaveBeenLastCalledWith("event", "evt-9002", expect.anything());
+  });
+
+  it("keeps Book when the map fails, and makes no claim about seats", async () => {
+    const fetchSeatMap = vi.fn().mockRejectedValue(new Error("502"));
+    render(<OptionSeatMapPanel option={OPTION} party={2} minScore={74} onClose={() => {}} fetchSeatMap={fetchSeatMap} />);
+    expect(await screen.findByText("Seat map failed: 502")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Book on Event Cinemas/ })[0]).toHaveAttribute("href", OPTION.bookingUrl);
   });
 });

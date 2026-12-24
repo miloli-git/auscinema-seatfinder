@@ -102,9 +102,8 @@ export function scoreBand(score: number): "elite" | "great" | "good" {
 
 /**
  * #91: score floor for best-pick outlines - shared so a "best pick" can never be worse than the
- * heatmap's own "good" band (SeatMapView, OptionSeatMapPanel, TogetherDrillIn all outline top-N
- * seats; without this floor, a near-sellout's top-N includes seats a human wouldn't call good,
- * e.g. #90's front-section seats).
+ * heatmap's own "good" band. Without it, a near-sellout's best seats include ones nobody would call
+ * good, such as #90's front-section seats. Applied in seatPick.ts.
  */
 export const BEST_PICK_MIN_SCORE = 58;
 
@@ -142,7 +141,7 @@ export function sydneyNow(d: Date = new Date()): { date: string; time: string } 
 }
 
 /**
- * True if a Together session's local showtime is now-or-later in Sydney. `startTime` is a LOCAL
+ * True if a session's local showtime is now-or-later in Sydney. `startTime` is a LOCAL
  * wall-time mislabelled with a trailing `Z` (e.g. "2026-06-25T14:00:00.000Z" = 2pm Sydney), so we
  * compare its date/time SUBSTRINGS against Sydney now — we must NOT parse it as a real UTC instant.
  * `now` is injectable for tests.
@@ -192,20 +191,4 @@ export function relativeTimeAgo(iso: string, now: number = Date.now()): string {
   if (hours < 1) return "moments ago";
   if (hours <= 48) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
-}
-
-/**
- * Render a TRUE UTC instant (e.g. a session's `fetched_at` "2026-06-25T01:04:17Z") in Sydney local
- * time, e.g. "11:04 am". Distinct from formatTime(), which reads a local-wall-time string as-is and
- * would print the UTC hour (the "as of 1:04 AM" bug, #44).
- */
-export function formatInstantSydney(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-AU", {
-    timeZone: SYDNEY_TZ,
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(d);
 }

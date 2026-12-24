@@ -7,7 +7,7 @@ Optional alert worker with two modes:
   added after the watch has established its baseline. Set `requirePurchasable: true` to wait until
   the listing reports seats for sale and exposes a secure booking link.
 
-It is independent of the Seats Together pipeline — this is the live-alert path.
+It is independent of the cache pipeline — this is the live-alert path.
 
 ## CLI (`auscinema-watch`)
 

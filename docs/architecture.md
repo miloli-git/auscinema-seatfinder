@@ -9,8 +9,8 @@ There are two read paths. **Cached discovery** answers "which film, day and sess
 
 | Path | API routes | Used by |
 |---|---|---|
-| Cached | `/catalog`, `/options`, `/availability`, `/together` | film list, film page, Seats Together |
-| Live | `/seatmap`, `/best`, `/sessions`, `/movies`, `/cinemas` | seat maps everywhere, Best seat |
+| Cached | `/catalog`, `/options`, `/availability`, `/together` | film list and film page. No page uses `/together` now |
+| Live | `/seatmap`, `/best`, `/sessions`, `/movies`, `/cinemas` | seat maps everywhere, Search another cinema |
 
 ## Package layout
 
@@ -79,8 +79,8 @@ gate on availability + allowed area kinds, then a weighted depth + centrality pe
 ## Cached path: discovery across cinemas
 
 A live sweep is too expensive, so the stack maintains a Postgres discovery index and the API serves
-queries from cache, re-verifying live only on open. The diagram shows Seats Together; the film list and
-film page read the same tables through `/catalog`, `/options` and `/availability`.
+queries from cache, re-verifying live only on open. The film list and
+film page read it through `/catalog`, `/options` and `/availability`.
 
 ```
 deploy/watches.json ──seed──▶ Postgres.watches
@@ -101,13 +101,14 @@ deploy/watches.json ──seed──▶ Postgres.watches
                     │  api (Fastify, DB-backed)   │
                     │   GET /catalog   distinct movies/dates in the DB, and the
                     │                  cinemas on an enabled watch
-                    │   GET /together  filter sessions, join session_seats,
-                    │                  findAdjacentBlocks(party, minScore), rank
+                    │   GET /options   one film's sessions, each with its best block
+                    │                  for the party: findAdjacentBlocks(party, minScore)
+                    │   GET /availability  the same, as one row per day
                     │   GET /seatmap   LIVE, unchanged — the on-open confirm
                     └─────────────┬──────────────┘
                                   ▼
-                    web "Seats Together" mode: catalog pickers ▶ instant /together ▶
-                    open a result ▶ live /seatmap confirm with the block highlighted ▶ book
+                    web: film list ▶ one film, one day, one row per cinema ▶
+                    open a time ▶ live /seatmap with the best seat or block outlined ▶ book
 ```
 
 Notes:
@@ -118,9 +119,10 @@ Notes:
   adjacency break.
 - **Hoyts adjacency is approximate.** Hoyts exposes no metric coordinates; `col` is array-order
   index, so contiguity is index-order, not measured — labelled in results.
-- **Seats Together reads from cache and confirms live on open.** `/together` and `/catalog`
-  are DB-backed; the drill-in path calls `/seatmap` with party/minScore so the booking moment uses
-  the current live seat map, not just the cached block.
+- **The list is cached and the seat map is live.** Opening a time calls `/seatmap` once, and the page
+  works out the block for the party from that answer, so what it outlines is what is free now.
+- **`/together` has no page.** Its screen was replaced by Plan group on the film page. The route stays
+  because the cache tests use it.
 - **Cache freshness is separated from query serving.** The long-running `refresh` worker keeps the
   index current under an advisory lock, with an alert when no tick succeeds. The profile-gated
   `ingester` service is only used to seed watches and for one-off sweeps.
@@ -144,7 +146,7 @@ The schema is [`../db/schema.sql`](../db/schema.sql). The original design is in
   each date, then alert once for session ids added later. A watch can require listing-level proof
   that sales are open (`seatsAvailable > 0` plus an HTTPS booking URL) before recording or alerting
   the session. Local JSON state tracks alerted seats, observed sessions, and per-date baselines. Not
-  part of the Seats Together pipeline.
+  part of the cache pipeline.
 
 ## Build & test
 

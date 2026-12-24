@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { MinScoreControl } from "../components/MinScoreControl";
 import { formatShortDate, sydneyNow } from "../format";
+import { useMediaQuery } from "../useMediaQuery";
 import { composeHeaderSummary, missingChainsNote } from "./availabilityPresent";
 import { CinemaRow } from "./CinemaRow";
 import { cinemaRows } from "./cinemaRows";
@@ -9,12 +11,15 @@ import type { Film } from "./film";
 import { FilmControls } from "./FilmControls";
 import type { TitleGroup } from "./grouping";
 import type { Lens } from "./lenses";
-import { OptionSeatMapPanel } from "./OptionSeatMapPanel";
+import { OptionSeatMapPanel, SEAT_PANEL_TITLE_ID } from "./OptionSeatMapPanel";
 import { dayNotice, displayMovieTitle } from "./present";
+import { SeatSheet } from "./SeatSheet";
 import type { Option } from "./types";
 import { useFilm } from "./useFilm";
 
 const MIN_GROUP = 2;
+// Same width as the .filmstage columns in styles.css.
+const SIDE_BY_SIDE = "(min-width: 980px)";
 
 interface Props {
   film: TitleGroup;
@@ -69,11 +74,12 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
 
   const today = sydneyNow().date;
   const picked = pickedDay !== null && pickedDay >= today ? pickedDay : null;
-  const day = picked ?? (shown && openingDay(shown));
+  const opening = shown && openingDay(shown);
+  const day = picked ?? opening;
 
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
+  const sideBySide = useMediaQuery(SIDE_BY_SIDE);
 
   // The film list is long, so without this the film would open part way down.
   useEffect(() => {
@@ -81,18 +87,7 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // On one column the seat map sits below every cinema, so go to it.
   const selectedId = selected?.sessionId ?? null;
-  useEffect(() => {
-    const panel = panelRef.current;
-    if (selectedId === null || !panel) return;
-    const { top } = panel.getBoundingClientRect();
-    if (top >= 0 && top < window.innerHeight / 2) return;
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    panel.focus({ preventScroll: true });
-    panel.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
-  }, [selectedId]);
-
   const dayOptions = useMemo(() => film?.options.filter((o) => o.date === day) ?? [], [film, day]);
   const rows = useMemo(() => cinemaRows(dayOptions, lens), [dayOptions, lens]);
 
@@ -100,13 +95,18 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
     setPickedDay(date);
     setSelected(null);
   };
-  const pickSession = (option: Option): void => {
-    setPickedDay(option.date);
-    setSelected(option);
+  const pickSession = (option: Option, fromKeyboard: boolean): void => {
+    flushSync(() => {
+      setPickedDay(option.date);
+      setSelected(option);
+    });
+    // The panel comes after every other time in tab order. A mouse user is still comparing times.
+    if (sideBySide && fromKeyboard) document.getElementById(SEAT_PANEL_TITLE_ID)?.focus({ preventScroll: true });
   };
   const closePanel = (): void => {
     const buttons = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-session]") ?? [])];
-    buttons.find((b) => b.dataset.session === selectedId)?.focus();
+    // Behind the sheet the list has not moved, so it must not scroll now either.
+    buttons.find((b) => b.dataset.session === selectedId)?.focus({ preventScroll: !sideBySide });
     setSelected(null);
   };
   const changeParty = (n: number): void => {
@@ -121,6 +121,10 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
     setLens(on ? "together" : "seats");
   };
 
+  const seatPanel = (option: Option, onClose: () => void) => (
+    <OptionSeatMapPanel option={option} party={partyOn(option.date)} minScore={minScore} onClose={onClose} />
+  );
+
   const failure = film && failureNote(film);
   const dayRow = film?.availability.dates.find((d) => d.date === day);
   const dayMissing = dayRow ? (dayRow.missingChains ?? []) : (film?.failedChains ?? []);
@@ -130,7 +134,7 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
     <div className="movieforward">
       <div className="movieforward__head">
         <button type="button" className="btn btn--ghost" onClick={onBack}>
-          ← Movies
+          ← Films
         </button>
         <h2 className="movieforward__title" tabIndex={-1} ref={headingRef}>
           {displayMovieTitle(group.displayTitle, group.entries[0]!.chain)}
@@ -154,7 +158,7 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
           {film && (
             <>
               {composeHeaderSummary(film.availability, undefined, film.availability)}.
-              {picked === null && day !== null && day !== today && ` Showing ${formatShortDate(day)}, not today.`}
+              {day !== null && day === opening && day !== today && ` Showing ${formatShortDate(day)}, not today.`}
               {failure && <strong> {failure}</strong>}
             </>
           )}
@@ -211,19 +215,17 @@ export function FilmScreen({ film: group, party, onPartyChange, minScore, onMinS
             </ul>
           )}
         </div>
-        <div className="filmstage__panel" ref={panelRef} tabIndex={-1}>
-          {selected ? (
-            <OptionSeatMapPanel
-              option={selected}
-              party={partyOn(selected.date)}
-              minScore={minScore}
-              onClose={closePanel}
-            />
-          ) : (
-            rows.length > 0 && <div className="empty">Pick a time to see its seats.</div>
-          )}
-        </div>
+        {sideBySide && (
+          <div className="filmstage__panel">
+            {selected
+              ? seatPanel(selected, closePanel)
+              : rows.length > 0 && <div className="empty">Pick a time to see its seats.</div>}
+          </div>
+        )}
       </div>
+      {!sideBySide && selected && (
+        <SeatSheet onClose={closePanel}>{(close) => seatPanel(selected, close)}</SeatSheet>
+      )}
     </div>
   );
 }

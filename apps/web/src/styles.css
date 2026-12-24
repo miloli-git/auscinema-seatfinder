@@ -192,7 +192,8 @@ h3 {
 .app {
   max-width: 1240px;
   margin: 0 auto;
-  padding: var(--sp-5) var(--sp-4) var(--sp-7);
+  padding: var(--sp-5) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-7)
+    max(var(--sp-4), env(safe-area-inset-left));
 }
 
 .sitefooter {
@@ -259,7 +260,7 @@ h3 {
   color: var(--ink);
   font-weight: 650;
 }
-.topbar .btn {
+.searchcrumb {
   max-width: 100%;
 }
 .crumb + span {
@@ -329,7 +330,6 @@ h3 {
   gap: var(--sp-4);
 }
 .form > .span-2,
-.form > .form__title,
 .form > .form__sub,
 .form > .btn--primary {
   grid-column: 1 / -1;
@@ -341,12 +341,6 @@ h3 {
   .form > * {
     grid-column: 1 / -1 !important;
   }
-}
-.form__title {
-  margin: 0;
-  font-family: var(--geo);
-  font-weight: 700;
-  font-size: var(--t-md);
 }
 .form__sub {
   margin: var(--sp-2) 0 0;
@@ -718,6 +712,9 @@ input[type="checkbox"] {
 .hero__book {
   flex: none;
 }
+.nowrap {
+  white-space: nowrap;
+}
 @media (max-width: 560px) {
   .hero__book {
     display: none;
@@ -791,14 +788,18 @@ input[type="checkbox"] {
   box-shadow: 0 0 34px 6px rgba(255, 255, 255, 0.3);
 }
 .mapscroll {
+  container-type: inline-size;
   overflow-x: auto;
   padding: 0 var(--sp-5);
   -webkit-overflow-scrolling: touch;
 }
 .grid {
+  /* One standard seat: as wide as lets the room fit (--room is its width in seats, 26px the row
+   * letter), and never under 7px, where the room scrolls sideways instead. */
+  --seat: clamp(7px, calc((100cqw - 26px) / var(--room)), 22px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(var(--seat) * 0.27);
   width: max-content;
   margin: 0 auto;
   padding: var(--sp-2) 0 var(--sp-5);
@@ -817,12 +818,12 @@ input[type="checkbox"] {
 }
 .seats {
   display: flex;
-  gap: 4px;
+  gap: calc(var(--seat) * 0.18);
 }
 .seat {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
+  width: var(--seat);
+  height: var(--seat);
+  border-radius: calc(var(--seat) * 0.18);
   border: 1px solid rgba(255, 255, 255, 0.06);
   flex: none;
 }
@@ -830,26 +831,23 @@ input[type="checkbox"] {
  * double-width lounge — driven by the seat's own live area kind (SeatMapView's data-class), never a
  * re-derived score. */
 .seat[data-class="recliner"] {
-  width: 31px;
-  height: 23px;
-  border-radius: 5px;
+  width: calc(var(--seat) * 1.4);
 }
 .seat[data-class="daybed"] {
-  width: 50px;
-  height: 25px;
-  border-radius: 7px;
+  width: calc(var(--seat) * 2.3);
+  border-radius: calc(var(--seat) * 0.3);
 }
 .seat[data-q="elite"] {
   background: var(--q-elite);
-  box-shadow: 0 0 16px 3px rgba(255, 223, 102, 0.75);
+  box-shadow: 0 0 calc(var(--seat) * 0.73) calc(var(--seat) * 0.14) rgba(255, 223, 102, 0.75);
 }
 .seat[data-q="great"] {
   background: var(--q-great);
-  box-shadow: 0 0 11px 2px rgba(255, 158, 77, 0.65);
+  box-shadow: 0 0 calc(var(--seat) * 0.5) calc(var(--seat) * 0.09) rgba(255, 158, 77, 0.65);
 }
 .seat[data-q="good"] {
   background: var(--q-good);
-  box-shadow: 0 0 7px 1px rgba(217, 95, 59, 0.5);
+  box-shadow: 0 0 calc(var(--seat) * 0.32) calc(var(--seat) * 0.05) rgba(217, 95, 59, 0.5);
 }
 .seat[data-q="ok"] {
   background: var(--q-ok);
@@ -871,10 +869,12 @@ input[type="checkbox"] {
   background: transparent;
   border-color: transparent;
 }
-.seat[data-best] {
+/* The pick: one seat, or a party's block. White, because amber is lost among the best seats. */
+.seat[data-best],
+.seat--hi {
   outline: 2px solid #ffffff;
   outline-offset: 1px;
-  box-shadow: 0 0 20px 5px rgba(255, 223, 102, 0.85);
+  box-shadow: 0 0 calc(var(--seat) * 0.9) calc(var(--seat) * 0.23) rgba(255, 223, 102, 0.85);
   z-index: 2;
   position: relative;
 }
@@ -980,6 +980,11 @@ input[type="checkbox"] {
   color: var(--ink);
 }
 
+.searchhead,
+.searchcrumb {
+  margin-bottom: var(--sp-4);
+}
+
 /* Sticky mobile book (thumb zone) */
 .stickybook {
   position: fixed;
@@ -1032,200 +1037,14 @@ input[type="checkbox"] {
   }
 }
 
-/* ── Seats-Together mode (ST-4 L3) ─────────────────────────────────────── */
-.modetoggle {
-  display: inline-flex;
-  gap: var(--sp-1);
-  background: var(--cloud);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  padding: var(--sp-1);
-}
 .btn--on,
 .btn--on:hover {
   background: var(--berry);
   color: var(--on-dark);
   border-color: var(--berry);
 }
-@media (max-width: 560px) {
-  .modetoggle .btn {
-    padding: 0 10px;
-  }
-}
-
-.together {
-  padding: var(--sp-4);
-  display: grid;
-  gap: var(--sp-4);
-}
-.together__controls,
-.together__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-  align-items: flex-end;
-}
-.together__filters select {
-  width: auto;
-}
-@media (max-width: 560px) {
-  .together {
-    padding: 0;
-  }
-}
 .minscore {
   min-width: 180px;
-}
-
-.matrixscroll {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-}
-.matrix {
-  border-collapse: separate;
-  border-spacing: 0;
-  width: max-content;
-  min-width: 100%;
-  background: var(--paper);
-}
-.matrix th,
-.matrix td {
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--line);
-  text-align: center;
-  white-space: nowrap;
-}
-.matrix-date {
-  color: var(--ink-2);
-  font-size: var(--t-sm);
-}
-.matrix-sticky-col {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  background: var(--cloud);
-  text-align: left;
-}
-.matrix-corner {
-  z-index: 3;
-}
-.matrix-cell {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  border-radius: var(--r-sm);
-  border: 0;
-  font: inherit;
-  font-weight: 700;
-}
-.matrix-cell--score {
-  cursor: pointer;
-}
-.matrix-cell--score[data-q="elite"] {
-  background: var(--sw-elite-bg);
-  color: var(--sw-elite-fg);
-}
-.matrix-cell--score[data-q="great"] {
-  background: var(--sw-great-bg);
-  color: var(--sw-great-fg);
-}
-.matrix-cell--score[data-q="good"] {
-  background: var(--sw-good-bg);
-  color: var(--sw-good-fg);
-}
-.matrix-cell--score[data-q="ok"] {
-  background: var(--sw-ok-bg);
-  color: var(--sw-ok-fg);
-}
-.matrix-cell--score[data-q="weak"] {
-  background: var(--sw-weak-bg);
-  color: var(--sw-weak-fg);
-}
-.matrix-cell--sold {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: var(--t-xs);
-}
-.matrix-cell--empty {
-  color: var(--muted);
-}
-
-.drillin {
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--paper);
-  padding: var(--sp-4);
-  display: grid;
-  gap: var(--sp-3);
-}
-.drillin__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.drillin__title {
-  margin: 0;
-  font-family: var(--geo);
-  font-size: var(--t-md);
-}
-.drillin__title small {
-  font-family: var(--sans);
-  font-size: var(--t-sm);
-  font-weight: 400;
-  white-space: nowrap;
-}
-.drillin__confirm-head a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  color: inherit;
-  font-weight: 650;
-}
-.drillin__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--sp-2);
-}
-.drillin__row {
-  display: flex;
-  gap: var(--sp-3);
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  background: var(--cloud);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: var(--sp-2) var(--sp-3);
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  min-height: var(--tap);
-}
-.drillin__row[aria-pressed="true"] {
-  border-color: var(--berry);
-}
-.drillin__time {
-  white-space: nowrap;
-}
-.drillin__avg {
-  font-weight: 700;
-}
-.drillin__asof {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--t-xs);
-}
-
-/* #91: inset (negative offset) so a seat that is both a "together" highlight and a best-pick
-   outline shows two concentric rings, not one outline stomping the other. */
-.seat--hi {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 /* ── Movie-first entry (#47a) ──────────────────────────────────────────── */
@@ -1529,27 +1348,19 @@ input[type="checkbox"] {
   gap: var(--sp-5);
   align-items: start;
 }
-.filmstage__panel:focus {
-  outline: none;
-  box-shadow: none;
-}
-.filmstage__panel > .empty {
-  display: none;
-}
 @media (min-width: 980px) {
   .filmstage {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   }
+  /* A fixed height, so opening or changing a session never changes the length of the page. It leaves
+   * room for the footer, so Book is still on screen at the very bottom. */
   .filmstage__panel {
     position: sticky;
     top: var(--sp-4);
-  }
-  .filmstage__panel > .empty {
-    display: block;
+    height: calc(100vh - 150px);
   }
   .filmstage__panel > .hero {
-    max-height: calc(100vh - var(--sp-6));
-    overflow-y: auto;
+    max-height: 100%;
   }
 }
 .cinemarows,
@@ -1669,9 +1480,13 @@ input[type="checkbox"] {
   border-style: dotted;
   border-color: var(--muted);
 }
+/* The second pixel is a shadow: a wider border would re-wrap the row and move the list. */
 .time[aria-pressed="true"] {
-  border: 2px solid var(--berry);
+  border: 1px solid var(--berry);
   background: var(--blush);
+}
+.time[aria-pressed="true"]:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--berry);
 }
 .time__clock {
   font-family: var(--geo);
@@ -1682,6 +1497,82 @@ input[type="checkbox"] {
   font-size: var(--t-xs);
 }
 
+.optionseatmap {
+  display: flex;
+  flex-direction: column;
+}
+.optionseatmap .hero__head,
+.optionseatmap .stickybook {
+  flex: none;
+}
+.optionseatmap .hero__title:focus {
+  outline: none;
+  box-shadow: none;
+}
+.optionseatmap__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--pit);
+}
+/* The body clips an outer ring. */
+.optionseatmap__body:focus-visible,
+.optionseatmap .mapscroll:focus-visible {
+  outline: 2px solid var(--on-dark);
+  outline-offset: -4px;
+  box-shadow: none;
+}
+.optionseatmap__pick {
+  flex: none;
+  margin: 0;
+  padding: var(--sp-3) var(--sp-5) var(--sp-2);
+  background: var(--pit);
+  color: var(--pit-text);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+/* Narrow screens: the seat map as a full-screen dialog, with Book held at the bottom. */
+.sheet {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--pit);
+}
+html:has(.sheet[open]) {
+  overflow: hidden;
+}
+.sheet > .optionseatmap {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.sheet .hero__head {
+  align-items: center;
+  padding: max(var(--sp-3), env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-3)
+    max(var(--sp-4), env(safe-area-inset-left));
+}
+.sheet .hero__title {
+  font-size: var(--t-md);
+}
+.sheet .hero__book {
+  display: none;
+}
+.sheet .mapscroll {
+  padding: 0 max(var(--sp-3), env(safe-area-inset-right)) 0 max(var(--sp-3), env(safe-area-inset-left));
+}
+.sheet .stickybook {
+  position: static;
+  display: flex;
+  background: var(--paper);
+}
+
 .optionseatmap__actions {
   display: flex;
   align-items: center;
@@ -1689,7 +1580,7 @@ input[type="checkbox"] {
   flex: none;
 }
 
-/* #47b movie header summary (docs/47b-contract.md §6) — one line, no new color introduced. */
+/* The film screen's summary (docs/47b-contract.md §6) — one line, no new color introduced. */
 .movieforward__availability {
   color: var(--ink-2);
   font-size: var(--t-sm);

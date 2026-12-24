@@ -1,4 +1,4 @@
-// Fixed data for the Movies to Book and Best seat to Book tests. Only the dates move: they are
+// Fixed data for the browser tests. Only the dates move: they are
 // counted from today, so the suite does not start failing once a hard-coded day has passed.
 
 const isoDay = (offset: number): string =>
@@ -13,7 +13,7 @@ export const EVENING = {
   label: "7:30 PM",
   bookingUrl: "https://chain.example.test/book/s-evening",
 };
-const MATINEE = {
+export const MATINEE = {
   id: "s-matinee",
   startTime: `${DAY}T14:00:00.000Z`,
   bookingUrl: "https://chain.example.test/book/s-matinee",
@@ -96,10 +96,12 @@ export function availabilityResponse(party: number, minScore: number, cinemaId: 
   };
 }
 
-/** A 6 x 10 room, big enough to push an unpinned Book button off a phone screen. */
-export function seatmapResponse(sessionId: string) {
-  const seats = ["A", "B", "C", "D", "E", "F"].flatMap((rowLabel, row) =>
-    Array.from({ length: 10 }, (_, col) => ({
+const ROWS = ["A", "B", "C", "D", "E", "F"];
+
+/** Six rows, best at the centre of row E. Best first, as the API sends them. */
+export function seatmapResponse(sessionId: string, seatsPerRow = 10) {
+  const seats = ROWS.flatMap((rowLabel, row) =>
+    Array.from({ length: seatsPerRow }, (_, col) => ({
       id: `${rowLabel}${col + 1}`,
       name: `${rowLabel}${col + 1}`,
       rowLabel,
@@ -115,7 +117,12 @@ export function seatmapResponse(sessionId: string) {
     geometryConfidence: "exact",
     areas: [{ id: "a1", name: "Stalls", kind: "standard" }],
     seats,
-    scored: seats.map((seat) => ({ seat, score: 60 + seat.row * 6 })),
+    scored: seats
+      .map((seat) => {
+        const offCentre = Math.abs(seat.col - (seatsPerRow - 1) / 2) / (seatsPerRow / 2);
+        return { seat, score: Math.round(97 - Math.abs(seat.row - 4) * 7 - offCentre * 25) };
+      })
+      .sort((a, b) => b.score - a.score),
   };
 }
 

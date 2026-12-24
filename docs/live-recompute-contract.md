@@ -1,5 +1,8 @@
 # P0 live-recompute + date-fix — contract (acceptance source of truth)
 
+> **Superseded.** The Seats together screen, and every web file named here that belonged to it, was removed
+> when the film screen took over. Kept as a record. For how it runs today see [`architecture.md`](architecture.md).
+
 Tests AND implementation target THIS. Branch `feat/together-live-recompute` (off
 `feat/together-movie-picker`).
 
