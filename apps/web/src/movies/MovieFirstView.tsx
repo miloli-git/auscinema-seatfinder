@@ -76,6 +76,8 @@ export function MovieFirstView({ onSearchLive }: Props) {
     <FilmScreen
       key={film.key}
       film={film}
+      films={state.films}
+      catalogCinemas={state.catalog.cinemas}
       link={link}
       notices={notices}
       minScore={link.minScore ?? DEFAULT_MIN_SCORE}

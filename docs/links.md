@@ -1,11 +1,11 @@
 # Links to a view
 
-The address of a page is enough to open the same view again: the film, day, party, sort and seat map.
+The address of a page is enough to open the same view again: the film, cinema, day, party, sort and seat map.
 "Copy link" on the film screen and on the seat map copies it. Anything that can write a link, such as a
 chat command or a QR code, can build one from this page.
 
 ```
-/?film=dune-part-three&day=2026-12-27&party=3&sort=soonest&session=event:12345
+/?film=dune-part-three&cinema=event:96&day=2026-12-27&party=3&sort=soonest&session=event:12345
 ```
 
 The code is in [`apps/web/src/movies/link.ts`](../apps/web/src/movies/link.ts).
@@ -17,7 +17,8 @@ Everything but `film` is optional. The site leaves a value out when it is the de
 | Name | Value | When left out |
 |---|---|---|
 | `film` | The film's title in lower case, with hyphens for spaces, no punctuation, and `and` for &. Any chain's spelling of the title works too | The film list |
-| `day` | `YYYY-MM-DD`, in Sydney | The first day with good seats |
+| `cinema` | `chain:id`, split at the first colon, with the same chains as `session`. The page then speaks for that cinema alone | All cinemas |
+| `day` | `YYYY-MM-DD`, in Sydney | The first day with good seats at the cinemas shown |
 | `party` | 1 to 20 people | 1 |
 | `group` | Turns on Plan group. `on`, or a count for each day: `2026-12-26:6,2026-12-27:4`. Counts are 2 to 20, for up to 60 days. A day without one uses `party`, and at least 2 | Off |
 | `sort` | `seats`, `screen`, `soonest` or `together` | `seats`, or `together` in Plan group |
@@ -41,8 +42,13 @@ The page opens the nearest view it can and says what changed. It never repeats t
 |---|---|
 | A film that is not on the list | The film list |
 | A listing that is gone, such as `dune.hoyts` | The film's main listing |
-| A day that has passed, or has no sessions | The film's first day with good seats |
+| A cinema with no sessions for the film | All cinemas |
+| A cinema whose chain did not load | An error for that cinema, which stays chosen. No other cinema stands in for it |
+| A session at another cinema than `cinema` | That session, with all cinemas |
+| A day that has passed, or has no sessions | The first day with good seats |
+| A session in the chain's other listing of the same title | That listing, with the seat map |
 | A session that has started or is no longer listed | The same day, with no seat map |
+| A session from a chain we have no data from for the film | The same day, with no seat map. It says the session could not be checked |
 | A session from a chain that did not load | The film, with the session kept in the address, so a reload tries again |
 | Any other value that cannot be used | The default for that value |
 
@@ -53,4 +59,4 @@ Unknown parameters are ignored and removed. If the film list cannot load, the ad
 - Opening a film, a seat map or the search adds a step to the history. Going back closes the seat map,
   then the film. This also holds for a seat map opened by a link.
 - Settings, another day and another time rewrite the current step, so going back never replays them, and
-  closing the seat map keeps them.
+  closing the seat map keeps them. Closing it also stays on the day of its session.

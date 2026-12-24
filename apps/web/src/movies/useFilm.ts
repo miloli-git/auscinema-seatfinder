@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { chainLabel, sydneyNow } from "../format";
 import { useDebouncedValue } from "../useDebouncedValue";
-import { buildFilm, fetchFilm, type Film, type FilmData, type FilmQuery } from "./film";
+import {
+  buildFilm,
+  cinemaStanding,
+  fetchFilm,
+  onlyCinema,
+  type CinemaRef,
+  type Film,
+  type FilmData,
+  type FilmQuery,
+} from "./film";
 
 const DEBOUNCE_MS = 350;
 const CLOCK_MS = 30_000;
@@ -9,9 +18,18 @@ const CLOCK_MS = 30_000;
 export type FilmState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; film: Film }
-  /** Every chain failed. One failing chain is `ready`, with the chain in `film.failedChains`. */
-  | { status: "error"; error: string };
+  /** `film` is for the chosen cinema alone, or all of them when it is not listed. `whole` is always all of them. */
+  | { status: "ready"; film: Film; whole: Film }
+  /**
+   * Every chain failed, or the chosen cinema's did, when `whole` holds the others. Otherwise one failing
+   * chain is `ready`, with the chain in `film.failedChains`.
+   */
+  | { status: "error"; error: string; whole?: Film };
+
+const failedNote = (film: Film): string | null =>
+  film.chains.every((c) => c.status === "failed")
+    ? `Couldn't load ${film.chains.map((c) => chainLabel(c.chain)).join(", ")}`
+    : null;
 
 /** Sydney wall time that moves on while the page is open, so sessions leave the list as they start. */
 function useSydneyNow(): { date: string; time: string } {
@@ -31,8 +49,9 @@ function useSydneyNow(): { date: string; time: string } {
 /**
  * Loads one film across its chains. Headcounts and min score are debounced here, so pass raw values.
  * A new film loads at once. Identity of `query` does not matter: only its values start a request.
+ * `cinema` never starts one: it filters what has loaded.
  */
-export function useFilm(query: FilmQuery | null): FilmState {
+export function useFilm(query: FilmQuery | null, cinema: CinemaRef | null = null): FilmState {
   const entriesKey = JSON.stringify(query?.entries.map(({ chain, movieKey }) => ({ chain, movieKey })) ?? []);
   const currentSettings = JSON.stringify({
     party: query?.party ?? 1,
@@ -65,13 +84,18 @@ export function useFilm(query: FilmQuery | null): FilmState {
   }, [entriesKey, settingsKey]);
 
   const data = loaded?.key === requestKey ? loaded.data : null;
+  const cinemaChain = cinema?.chain;
+  const cinemaId = cinema?.cinemaId;
   return useMemo((): FilmState => {
     if (entriesKey === "[]") return { status: "idle" };
     if (!data) return { status: "loading" };
-    const film = buildFilm(data, now);
-    if (film.chains.every((c) => c.status === "failed")) {
-      return { status: "error", error: `Couldn't load ${film.chains.map((c) => chainLabel(c.chain)).join(", ")}` };
-    }
-    return { status: "ready", film };
-  }, [entriesKey, data, now]);
+    const whole = buildFilm(data, now);
+    const allFailed = failedNote(whole);
+    if (allFailed) return { status: "error", error: allFailed };
+    const only = cinemaChain && cinemaId !== undefined ? { chain: cinemaChain, cinemaId } : null;
+    if (!only || cinemaStanding(whole, only) === "gone") return { status: "ready", film: whole, whole };
+    const film = buildFilm(onlyCinema(data, only), now);
+    const failed = failedNote(film);
+    return failed ? { status: "error", error: failed, whole } : { status: "ready", film, whole };
+  }, [entriesKey, data, now, cinemaChain, cinemaId]);
 }

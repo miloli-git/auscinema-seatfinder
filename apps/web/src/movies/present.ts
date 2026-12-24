@@ -82,8 +82,16 @@ export function noGoodSeatsLabel(party: number): string {
   return party === 1 ? "No good seat" : `No good seats for ${party} together`;
 }
 
-/** What to say above a day's cinemas when none of its sessions is known to have good seats now. */
-export function dayNotice(dayOptions: readonly Option[], minScore: number, now: number = Date.now()): string | null {
+/**
+ * What to say above a day's cinemas when none of its sessions is known to have good seats now.
+ * `cinema` is the one the list is limited to.
+ */
+export function dayNotice(
+  dayOptions: readonly Option[],
+  minScore: number,
+  now: number = Date.now(),
+  cinema: string | null = null,
+): string | null {
   const first = dayOptions[0];
   if (!first) return null;
   const good = dayOptions.filter(hasGoodSeats);
@@ -94,9 +102,10 @@ export function dayNotice(dayOptions: readonly Option[], minScore: number, now: 
   }
   const party = first.effectiveParty ?? 1;
   const seats = party === 1 ? "a seat" : `${party} seats together`;
+  const session = cinema === null ? "No session" : `No session at ${cinema}`;
   return dayOptions.some((o) => o.freshness.state === "stale")
-    ? `No session had ${seats} scoring ${minScore} or more when last checked, and some of those checks are old. Every session is still listed.`
-    : `No session has ${seats} scoring ${minScore} or more. Every session is still listed.`;
+    ? `${session} had ${seats} scoring ${minScore} or more when last checked, and some of those checks are old. Every session is still listed.`
+    : `${session} has ${seats} scoring ${minScore} or more. Every session is still listed.`;
 }
 
 /**

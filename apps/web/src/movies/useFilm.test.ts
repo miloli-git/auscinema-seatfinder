@@ -30,6 +30,8 @@ beforeEach(() => {
     options: [
       {
         chain: "event",
+        cinemaId: "1",
+        cinemaName: "George Street",
         sessionId: q.movieKey,
         startsAt: "2026-12-24T18:05:00.000Z",
         date: "2026-12-24",
@@ -82,6 +84,20 @@ describe("useFilm", () => {
     expect(result.current).toMatchObject({ film: { options: [{}] } });
     await wait(6 * 60_000);
     expect(result.current).toMatchObject({ film: { options: [], availability: { dates: [{ state: "all-started" }] } } });
+    expect(options).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes cinema without a request", async () => {
+    const only = (cinemaId: string) => ({ chain: "event" as const, cinemaId });
+    const { result, rerender } = renderHook(({ cinema }) => useFilm(query(), cinema), {
+      initialProps: { cinema: only("1") as ReturnType<typeof only> | null },
+    });
+    await wait(0);
+    rerender({ cinema: null });
+    rerender({ cinema: only("2") });
+    await wait(1000);
+    // Not listed, so all cinemas: the screen says so and drops it.
+    expect(result.current).toMatchObject({ status: "ready", film: { cinemas: [{ cinemaId: "1", name: "George Street" }] } });
     expect(options).toHaveBeenCalledTimes(1);
   });
 

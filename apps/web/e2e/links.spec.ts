@@ -225,7 +225,7 @@ const BROKEN: [name: string, query: string, notice: string, left: string][] = [
   ["a day that has passed", `${FILM}&day=${PAST}`, "has passed.", FILM],
   ["a day with nothing listed", `${FILM}&day=${FAR}`, "We have no sessions for", FILM],
   ["a day that is not one", `${FILM}&day=%3Cscript%3E`, "The day in this link could not be read.", FILM],
-  ["a party that is not one", `${FILM}&party=9999`, "The party size in this link could not be used, so it is 1.", FILM],
+  ["a party that is not one", `${FILM}&party=9999`, "The party size in this link could not be used.", FILM],
   ["an unknown film", "?film=no-such-film&party=2&session=event:1", "The film in this link is not on the list now.", ""],
 ];
 for (const [name, address, notice, left] of BROKEN) {
@@ -246,7 +246,7 @@ test("a part of the link that failed is named in the sheet as well", async ({ pa
   await page.setViewportSize(PHONE);
   await install(page, baseURL!);
   await page.goto(`/${FILM}&party=0&session=event:${FIRST}-14`);
-  await expect(sheet(page)).toContainText("The party size in this link could not be used, so it is 1.");
+  await expect(sheet(page)).toContainText("The party size in this link could not be used.");
   await page.goBack();
   await expect(page.locator(".linknotice")).toContainText("The party size in this link could not be used");
 });
@@ -275,6 +275,73 @@ test("a chain that failed to load is not called a missing session", async ({ pag
   await page.reload();
   await expect(page.getByRole("region", { name: "Seat map" })).toContainText("Hoyts Test");
   await expect(page.locator(".linknotice")).toHaveCount(0);
+});
+
+test("a session of a chain without data is not called gone", async ({ page, baseURL }) => {
+  await install(page, baseURL!);
+  await page.goto(`/${FILM}&session=village:123`);
+  await expect(page.locator(".linknotice")).toHaveText(
+    "We have no Village data for this film, so the session in this link could not be checked.",
+  );
+  await expect.poll(() => query(page)).toBe(FILM);
+});
+
+for (const down of [false, true]) {
+  test(`a session in the chain's other listing ${down ? "that failed is not called gone" : "opens there"}`, async ({ page, baseURL }) => {
+    await install(page, baseURL!);
+    await page.route("**/catalog*", (route) => {
+      const base = catalogResponse();
+      const titles = [...base.titles, { ...base.titles[0]!, movieKey: "event:9", sessionCount: 1 }];
+      return route.fulfill({ json: { ...base, titles } });
+    });
+    await page.route("**/options?movieKey=event%3A9*", (route) => {
+      if (down) return route.fulfill({ status: 500, json: { error: "down" } });
+      const base = optionsResponse(1, 74);
+      const option = { ...base.options[0]!, sessionId: "moved", date: SECOND, startsAt: `${SECOND}T18:00:00.000Z` };
+      return route.fulfill({ json: { ...base, options: [option] } });
+    });
+    await page.goto(`/${FILM}&session=event:moved`);
+    if (down) {
+      await expect(page.locator(".linknotice")).toContainText("could not be fully loaded, so the session in this link cannot be shown now.");
+      await page.waitForTimeout(500);
+      expect(query(page)).toBe(`${FILM}&session=event:moved`);
+      return;
+    }
+    await expect(page.getByRole("region", { name: "Seat map" })).toBeVisible();
+    await expect(page.locator(".linknotice")).toHaveCount(0);
+    await expect.poll(() => query(page)).toBe(`${FILM}.event&day=${SECOND}&session=event:moved`);
+  });
+}
+
+for (const [name, viewport] of [
+  ["phone", PHONE],
+  ["desktop", DESKTOP],
+] as const) {
+  for (const how of ["Close", "back"] as const) {
+    test(`${name}, ${how}: a link with a session and no day stays on that day`, async ({ page, baseURL }) => {
+      await page.setViewportSize(viewport);
+      await install(page, baseURL!);
+      await page.goto(`/${FILM}&session=event:${SECOND}-14`);
+      const map = page.getByRole("region", { name: "Seat map" });
+      await expect(map).toBeVisible();
+      if (how === "Close") await page.getByRole("button", { name: "Close" }).click();
+      else await page.goBack();
+      await expect(map).toHaveCount(0);
+      await expect(page.locator(`[data-session="${SECOND}-14"]`)).toBeFocused();
+      await expect.poll(() => query(page)).toBe(`${FILM}&day=${SECOND}`);
+    });
+  }
+}
+
+test("what is said about a link stays true after the settings change", async ({ page, baseURL }) => {
+  await install(page, baseURL!);
+  await page.goto(`/${FILM}&day=${FAR}&party=99&sort=x&min=999`);
+  const notice = page.locator(".linknotice");
+  await expect(notice).toContainText("We have no sessions for");
+  // Nothing here may name the party, sort, score or day on screen: those change while the notice stays.
+  await expect(notice).toHaveText(
+    /^The party size in this link could not be used\. The sort in this link is not one we have\. The minimum score in this link could not be used\. We have no sessions for \w+ \d+ \w+\.$/,
+  );
 });
 
 test("with the film list down, the address keeps the link", async ({ page, baseURL }) => {
