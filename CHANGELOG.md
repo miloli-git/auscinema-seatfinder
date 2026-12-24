@@ -5,6 +5,10 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-25
+
+**Film cards now line up, row by row, on phones and on larger screens.**
+
 ### Fixed
 - Film cards in the same row now line up at the top and the bottom, however long the title is. A card no
   longer stays slightly raised after a tap on a phone.
@@ -257,7 +261,8 @@ The Odyssey at IMAX Sydney, where the page and a separate command-line tool gave
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.2...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.3...main
+[2.2.3]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.2...v2.2.3
 [2.2.2]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.1.0...v2.2.0
