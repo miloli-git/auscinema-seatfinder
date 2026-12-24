@@ -233,6 +233,12 @@ grouped title still means picking one specific chain's `movieKey` (e.g. render a
 picker, or one row that expands — implementation detail left to the web builder, NOT specified here
 since it's pure UI and doesn't affect the API contract).
 
+**Changed by #61.** Matching now also ignores punctuation, apostrophes and hyphens, and uses the short
+list in `apps/web/src/movies/titleOverrides.ts`. Words are never dropped, so a language, subtitle or
+marathon version stays apart. Two entries from one chain are never joined unless that list allows it.
+`apps/web/src/movies/film.ts` loads all chains of one film and merges them in the client. The keys and
+the API are unchanged.
+
 ## 4. Non-goals (explicit)
 
 - No live adapter calls from `/options` or the `/catalog` extension — cache-only, same as `/together`.

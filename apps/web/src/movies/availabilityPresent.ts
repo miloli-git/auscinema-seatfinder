@@ -66,7 +66,7 @@ export interface HeaderSummaryGroupInfo {
  *      asserting a negative the cache can't actually back up.
  */
 export function composeHeaderSummary(
-  res: AvailabilityResponse,
+  res: Omit<AvailabilityResponse, "movieKey" | "cinemaId">,
   now: number = Date.now(),
   group?: HeaderSummaryGroupInfo,
 ): string {
@@ -81,17 +81,22 @@ export function composeHeaderSummary(
         ? `Earliest good seats for your group${asOfSuffix}: ${formatShortDate(stale.date)} (${group?.earliestParty ?? res.party} people, ${pluralDays(leadDays)} out)`
         : `Earliest ${pluralGoodSeats(res.party)}${asOfSuffix}: ${formatShortDate(stale.date)} (${pluralDays(leadDays)} out)`;
     }
+    // A day whose sessions have all started was never judged, so it is not part of the claims below.
+    const judgedDays = res.dates.filter((d) => d.state !== "all-started");
+    if (judgedDays.length < res.dates.length && judgedDays.every((d) => d.state === "not-cached")) {
+      return "All sessions we know of have already started";
+    }
     const hasFreshCheckedDate = res.dates.some(
       (d) => d.state === "no-qualifying-block" || d.state === "sold-held-now",
     );
     if (hasFreshCheckedDate) {
       return variesByDay
-        ? `No good seats found for your group in the next ${pluralDays(res.dates.length)}`
-        : `No good ${res.party}-seat block found in the next ${pluralDays(res.dates.length)}`;
+        ? `No good seats found for your group in the next ${pluralDays(judgedDays.length)}`
+        : `No good ${res.party}-seat block found in the next ${pluralDays(judgedDays.length)}`;
     }
     return variesByDay
-      ? `No fresh availability data for your group in the next ${pluralDays(res.dates.length)}`
-      : `No fresh availability data in the next ${pluralDays(res.dates.length)}`;
+      ? `No fresh availability data for your group in the next ${pluralDays(judgedDays.length)}`
+      : `No fresh availability data in the next ${pluralDays(judgedDays.length)}`;
   }
   const leadDays = res.earliestLeadDays ?? earliest.leadDays;
   const summaryLead = variesByDay
@@ -128,6 +133,7 @@ const STATE_COPY: Record<Exclude<AvailabilityDate["state"], "not-cached">, strin
   "no-qualifying-block": "No qualifying block",
   "sold-held-now": "Sold/held now",
   stale: "Stale data",
+  "all-started": "All sessions have started",
 };
 
 /** Short label for a cell's visible glyph (grayscale — text, not color, carries the state). */
