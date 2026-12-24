@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QueryForm, DEFAULTS, type FormValues } from "./components/QueryForm";
 import { SessionCard } from "./components/SessionCard";
 import { SeatMapView } from "./components/SeatMapView";
+import { SiteFooter } from "./components/SiteFooter";
 import { StickyBook } from "./components/StickyBook";
 import { TogetherView } from "./components/TogetherView";
 import { MovieFirstView } from "./movies/MovieFirstView";
@@ -315,6 +316,8 @@ export function App() {
       )}
         </>
       )}
+
+      <SiteFooter />
     </div>
   );
 }

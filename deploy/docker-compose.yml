@@ -10,6 +10,18 @@
 #   cp ../packages/watcher/watch.config.json.example watch.config.json   # edit watches
 #   docker compose --profile alerts up -d --build
 
+# Fixes the project name, and with it the volume deploy_pgdata. `-p` still overrides it, so never
+# give the volume its own `name:`: a test stack would then open the live cache.
+name: deploy
+
+# One image and one version for every service that runs the shared code. Set SEATFINDER_VERSION to a
+# release to use the published images, or leave it out and add --build to build this checkout.
+x-api-image: &api-image
+  image: "ghcr.io/miloli-git/auscinema-seatfinder-api:${SEATFINDER_VERSION:-local}"
+  build:
+    context: ..
+    dockerfile: deploy/api.Dockerfile
+
 services:
   # Postgres cache for "Seats Together" (cached adjacency discovery).
   # Internal compose network only — not published, not tunneled. The DB is a
@@ -28,9 +40,7 @@ services:
     restart: unless-stopped
 
   api:
-    build:
-      context: ..
-      dockerfile: deploy/api.Dockerfile
+    <<: *api-image
     environment:
       PORT: "3001"
       RATE_LIMIT_MAX: "${RATE_LIMIT_MAX:-120}"
@@ -56,6 +66,7 @@ services:
     restart: unless-stopped
 
   web:
+    image: "ghcr.io/miloli-git/auscinema-seatfinder-web:${SEATFINDER_VERSION:-local}"
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
@@ -74,9 +85,7 @@ services:
   # Enable with: docker compose --profile alerts up -d --build
   watcher:
     profiles: ["alerts"]
-    build:
-      context: ..
-      dockerfile: deploy/api.Dockerfile
+    <<: *api-image
     command: ["node", "packages/watcher/dist/cli.js", "watch", "/config/watch.config.json"]
     environment:
       WATCHER_WEBHOOK: "${WATCHER_WEBHOOK:-}"
@@ -94,9 +103,7 @@ services:
   # A scheduled hourly loop is `... ingest` (no --once); leave it off the live stack for now.
   ingester:
     profiles: ["ingest"]
-    build:
-      context: ..
-      dockerfile: deploy/api.Dockerfile
+    <<: *api-image
     command: ["node", "packages/ingester/dist/cli.js", "ingest"]
     environment:
       DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
@@ -143,9 +150,7 @@ services:
   # the DB (seed via the ingester), so it needs no watches.json mount. Starts only after `migrate`
   # has applied the schema (so refresh_runs is guaranteed present, HIGH-4).
   refresh:
-    build:
-      context: ..
-      dockerfile: deploy/api.Dockerfile
+    <<: *api-image
     command: ["node", "packages/ingester/dist/cli.js", "refresh"]
     # The shared api image HEALTHCHECKs http://127.0.0.1:3001/healthz, but the refresh worker serves
     # no HTTP — it would always read "unhealthy". Disable the inherited probe; the cache-age dead-man

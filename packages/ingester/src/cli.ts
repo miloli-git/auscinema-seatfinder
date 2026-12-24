@@ -10,6 +10,7 @@
  * ./watches.json.
  */
 import { pathToFileURL } from "node:url";
+import { appVersion } from "@auscinema/core";
 import { createPool } from "./db.js";
 import { defaultRegistry } from "./registry.js";
 import { runSweep, shouldBackoff } from "./sweep.js";
@@ -154,6 +155,7 @@ async function doRefreshOnce(): Promise<void> {
 }
 
 async function doRefreshLoop(): Promise<never> {
+  log(`refresh worker starting, version ${appVersion()}`);
   const interval = Number(process.env.REFRESH_TICK_INTERVAL_MS) || DEFAULT_REFRESH_INTERVAL_MS;
   const registry = defaultRegistry();
   const pool = createPool();

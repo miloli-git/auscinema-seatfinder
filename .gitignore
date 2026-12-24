@@ -19,6 +19,7 @@ playwright-report/
 # deploy secrets / runtime
 deploy/.env
 deploy/watch.config.json
+deploy/.deployed
 
 # local-only review output (never publish; issues are the public record)
 reviews/

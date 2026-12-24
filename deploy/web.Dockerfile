@@ -1,6 +1,6 @@
 # Web image: builds the static SPA, serves it with Caddy, which also reverse-proxies
 # the API routes (same-origin, so no CORS) and applies the access gate.
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json tsconfig*.json ./
 COPY packages ./packages

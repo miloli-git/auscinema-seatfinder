@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 
 const base = (process.argv[2] ?? "http://localhost:8080").replace(/\/$/, "");
 const READY_TIMEOUT_MS = 60_000;
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 // These handlers can call a cinema chain. Without parameters they answer 400 before any adapter runs.
 const needsChain = {
@@ -19,7 +20,7 @@ const needsChain = {
 const notCached = (b) => b.freshness?.coverage?.event === "not_cached";
 
 const EXPECTED = {
-  "/healthz": { path: "", status: 200, check: (b) => b.ok === true },
+  "/healthz": { path: "", status: 200, check: (b) => b.ok === true && b.version === version },
   "/cinemas": needsChain,
   "/movies": needsChain,
   "/sessions": needsChain,
@@ -99,7 +100,9 @@ for (const route of Object.keys(EXPECTED)) {
 }
 
 const page = await fetch(`${base}/`).catch(() => null);
-report("/ (web page)", (await page?.text())?.includes('<div id="root">') ? null : "did not serve the app");
+const html = (await page?.text()) ?? "";
+report("/ (web page)", html.includes('<div id="root">') ? null : "did not serve the app");
+report("/ (web version)", html.includes(`<meta name="version" content="${version}"`) ? null : `is not ${version}`);
 
 console.log(failed ? `${failed} failed` : `all ${routes.length} API routes answer JSON through Caddy`);
 process.exitCode = failed ? 1 : 0;

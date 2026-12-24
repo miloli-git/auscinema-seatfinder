@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Keeps images and containers as files. A command it does not know fails, so nothing goes unnoticed.
+set -euo pipefail
+cd "$FAKE_STATE"
+all="$*"
+echo "$all" >>docker.log
+image=ghcr.io/miloli-git/auscinema-seatfinder
+
+reported() { # what a container says about itself
+  local version
+  version=$(sed 's/.*://' "containers/$1")
+  if [ -e "broken-$1-$version" ]; then exit 1; fi
+  echo "$version"
+}
+start() {
+  if [ "$(cat "containers/$1" 2>/dev/null)" != "$2" ]; then
+    grep -qxF "$2" images || { echo "no image $2" >&2; exit 1; }
+    echo "$2" >"containers/$1"
+    echo "$1" >>recreated.log
+  fi
+}
+
+if [ "$1" = compose ]; then
+  [ "$2 $3" = "-p deploy" ] || { echo "wrong project: $all" >&2; exit 97; }
+  shift 3
+fi
+case "$*" in
+  "ps -q api") [ ! -e containers/api ] || echo api ;;
+  "inspect --format {{.Config.Image}} api") cat containers/api ;;
+  "image inspect "*) grep -qxF "$3" images ;;
+  "pull -q "*)
+    if [ -e refuse-pull ]; then echo "denied" >&2; exit 1; fi
+    echo "$3" | tee -a images ;;
+  "build -q -f deploy/"*)
+    if [ -e fail-build ]; then exit 1; fi
+    tar -t | grep -xF "$4" >/dev/null
+    echo "$6" >>images ;;
+  "up -d --no-recreate db") ;;
+  "run --rm -T --no-deps migrate") if [ -e fail-migrate ]; then exit 1; fi ;;
+  "up -d --no-deps --no-build --pull never api refresh web")
+    start api "$image-api:$SEATFINDER_VERSION"
+    start refresh "$image-api:$SEATFINDER_VERSION"
+    start web "$image-web:$SEATFINDER_VERSION" ;;
+  "exec -T web wget -qO- http://127.0.0.1:8080/healthz") echo "{\"ok\":true,\"version\":\"$(reported api)\"}" ;;
+  "exec -T web wget -qO- http://127.0.0.1:8080/") echo "<meta name=\"version\" content=\"$(reported web)\" />" ;;
+  "exec -T web wget -qO /dev/null http://127.0.0.1:8080/catalog") if [ -e broken-catalog ]; then exit 1; fi ;;
+  "exec -T refresh node -p "*) reported refresh ;;
+  *) echo "fake docker does not know: $all" >&2; exit 97 ;;
+esac

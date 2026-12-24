@@ -162,6 +162,14 @@ body {
   padding: var(--sp-5) var(--sp-4) var(--sp-7);
 }
 
+.sitefooter {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
 /* Top bar */
 .topbar {
   display: flex;

@@ -1,5 +1,9 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { version } from "../../package.json";
+
+// Vite puts VITE_* variables into the bundle and into %...% in index.html.
+process.env.VITE_APP_VERSION = version;
 
 // Web SPA for the seat-finder.
 //

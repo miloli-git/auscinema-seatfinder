@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import {
+  appVersion,
   rankSeats,
   scoreAvailableSeats,
   bestSeatScore,
@@ -559,7 +560,8 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
   // Routes live in a child plugin registered AFTER @fastify/rate-limit so the plugin's global
   // onRequest hook is in place before the routes are defined (Fastify applies hooks by load order).
   void app.register(async (app: FastifyInstance) => {
-    app.get("/healthz", async () => ({ ok: true }));
+    const version = appVersion();
+    app.get("/healthz", async () => ({ ok: true, version }));
 
   app.get("/cinemas", async (req: FastifyRequest) => {
     const q = req.query as Query;
