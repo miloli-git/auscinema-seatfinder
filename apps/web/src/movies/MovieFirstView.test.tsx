@@ -247,6 +247,23 @@ describe("controls", () => {
   });
 });
 
+describe("when the film list is not there", () => {
+  it("keeps the live search reachable while the list loads and after it fails", async () => {
+    let fail = (_: Error): void => {};
+    vi.mocked(fetchFilmCatalog).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const onSearchLive = vi.fn();
+    render(<MovieFirstView onSearchLive={onSearchLive} />);
+    expect(screen.getByText("Loading titles…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Search another cinema" }));
+    expect(onSearchLive).toHaveBeenCalledTimes(1);
+
+    fail(new Error("503: database not configured"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("503: database not configured");
+    fireEvent.click(screen.getByRole("button", { name: "Search another cinema" }));
+    expect(onSearchLive).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("the seat map", () => {
   it("opens the chosen session, and Close goes back to its button", async () => {
     serve({ event: [option("event", "George", THU, "19:00"), option("event", "George", THU, "21:00", { bestBlockScore: 80 })] });

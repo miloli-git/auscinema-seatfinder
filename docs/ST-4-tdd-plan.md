@@ -1,5 +1,8 @@
 # ST-4 TDD plan — Definition-of-Done contract
 
+> **Superseded.** The Seats together screen, and every web file named here that belonged to it, was removed
+> when the film screen took over. Kept as a record. For how it runs today see [`architecture.md`](architecture.md).
+
 Status: built (authored 2026-06-25). Drove #40, #39, #29 (which absorbed
 #36/#37/#38). Read with `design/seats-together-design.md` § "ST-4 Web UI — LOCKED SPEC".
 This is a repo doc, not a GitHub issue — it is the target a

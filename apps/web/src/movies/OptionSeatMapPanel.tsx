@@ -81,12 +81,12 @@ export function OptionSeatMapPanel({
           </button>
         </div>
       </div>
+      <p className="optionseatmap__pick" role="status">
+        {state.status === "loading" && "Loading seat map…"}
+        {state.status === "error" && `Seat map failed: ${state.message}`}
+        {map && pickLabel(pick, party, minScore)}
+      </p>
       <div className="optionseatmap__body">
-        <p className="optionseatmap__pick" role="status">
-          {state.status === "loading" && "Loading seat map…"}
-          {state.status === "error" && `Seat map failed: ${state.message}`}
-          {map && pickLabel(pick, party, minScore)}
-        </p>
         {map && <SeatMapView map={map} topN={party > 1 ? 0 : 1} highlightSeatIds={blockIds} />}
       </div>
       <StickyBook

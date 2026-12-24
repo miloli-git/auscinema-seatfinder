@@ -43,11 +43,11 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
 
   const topIds = useMemo(() => new Set(bestSeats(map.scored, topN).map((s) => s.seat.id)), [map.scored, topN]);
 
-  // A room too wide for the screen scrolls sideways, so open it on the pick rather than the left wall.
+  // A room bigger than its box opens on the pick, not on the left wall or the front row.
   const scrollRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const box = scrollRef.current;
-    if (!box || box.scrollWidth <= box.clientWidth) return;
+    if (!box) return;
     const picks = [...box.querySelectorAll(".seat--hi, [data-best]")].map((el) => el.getBoundingClientRect());
     const view = box.getBoundingClientRect();
     if (picks.length === 0) {
@@ -56,6 +56,16 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
     }
     const centre = (Math.min(...picks.map((r) => r.left)) + Math.max(...picks.map((r) => r.right))) / 2;
     box.scrollLeft += centre - (view.left + view.width / 2);
+
+    const body = box.closest(".optionseatmap__body");
+    if (!body) return;
+    const { top, bottom } = body.getBoundingClientRect();
+    const first = Math.min(...picks.map((r) => r.top));
+    const last = Math.max(...picks.map((r) => r.bottom));
+    // On wide screens the panel can run below the window, so aim for the part that shows.
+    const shown = Math.min(bottom, window.innerHeight);
+    const floor = shown - top > last - first ? shown : bottom;
+    if (first < top || last > floor) body.scrollTop += (first + last) / 2 - (top + floor) / 2;
   }, [map, topIds, highlightIds]);
 
   const bounds = useMemo(() => {

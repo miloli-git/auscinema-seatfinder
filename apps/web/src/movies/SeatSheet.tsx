@@ -7,7 +7,7 @@ interface Props {
   children: (close: () => void) => ReactNode;
 }
 
-/** A full-screen modal for narrow screens. Escape and the phone's back gesture close it natively. */
+/** A full-screen modal for narrow screens. Escape closes it natively. It adds no history entry, so going back leaves the site. */
 export function SeatSheet({ onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement | null>(null);
 

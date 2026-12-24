@@ -256,3 +256,49 @@ test("the film list names the cached cinemas and leads to a search that has Vill
   await page.getByRole("button", { name: "Films" }).click();
   await expect(page.getByRole("button", { name: new RegExp(MOVIE.name) })).toBeVisible();
 });
+
+for (const [width, height] of [
+  [844, 390],
+  [1000, 700],
+  [1440, 600],
+] as const) {
+  test(`${width}x${height}: a room taller than its box opens with the pick and its name in view`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height });
+    await installBusyDay(page, baseURL!);
+    await page.route("**/seatmap*", (route) => {
+      const map = seatmapResponse("s", 10);
+      const front = Array.from({ length: 14 }, (_, i) => ({
+        ...map.seats[0]!,
+        id: `front${i}`,
+        rowLabel: "-",
+        row: i - 14,
+        status: "sold",
+      }));
+      return route.fulfill({ json: { ...map, seats: [...front, ...map.seats] } });
+    });
+    await openFilm(page);
+    await page.locator("[data-session]").first().click();
+    const best = page.locator("[data-best]");
+    await expect(best).toHaveCount(1);
+    expect(await page.locator(".optionseatmap__body").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(50);
+    // Choosing a time never moves the page, so on wide screens the panel may start partly below the window.
+    if (width >= 980) await page.mouse.wheel(0, 2000);
+    await expect(best).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".optionseatmap__pick")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: /^Book on/ })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("with the film list down, the live search still leads to Book", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installRoutes(page, baseURL!);
+  await page.route("**/catalog*", (route) => route.fulfill({ status: 503, json: { error: "database not configured" } }));
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load the movie list.");
+  await page.getByRole("button", { name: "Search another cinema" }).click();
+  await page.getByRole("textbox", { name: "Date" }).fill(DAY);
+  await page.getByRole("checkbox", { name: CINEMA.name }).check();
+  await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: MOVIE.name });
+  await page.getByRole("button", { name: "Find best seats" }).click();
+  await expect(page.getByRole("link", { name: /^Book/ })).toBeVisible();
+});

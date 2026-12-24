@@ -1524,8 +1524,10 @@ input[type="checkbox"] {
   box-shadow: none;
 }
 .optionseatmap__pick {
+  flex: none;
   margin: 0;
-  padding: var(--sp-3) var(--sp-5) 0;
+  padding: var(--sp-3) var(--sp-5) var(--sp-2);
+  background: var(--pit);
   color: var(--pit-text);
   font-size: var(--t-sm);
   text-align: center;

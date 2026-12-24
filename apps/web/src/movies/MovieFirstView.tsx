@@ -39,11 +39,23 @@ export function MovieFirstView({ onSearchLive }: Props) {
     };
   }, []);
 
-  if (state.status === "loading") return <div className="empty">Loading titles…</div>;
-  if (state.status === "error") {
+  // The live search needs no film list, so it must stay reachable when the list is slow or down.
+  if (state.status !== "ready") {
     return (
-      <div className="banner banner--error" role="alert">
-        <strong>Couldn&rsquo;t load the movie list.</strong> {state.error}
+      <div className="movielist">
+        {state.status === "loading" ? (
+          <div className="empty">Loading titles…</div>
+        ) : (
+          <div className="banner banner--error" role="alert">
+            <strong>Couldn&rsquo;t load the movie list.</strong> {state.error}
+          </div>
+        )}
+        <p className="movielist__coverage">
+          {state.status === "error" && "You can still ask a cinema directly. "}
+          <button type="button" className="linkbtn" onClick={onSearchLive}>
+            Search another cinema
+          </button>
+        </p>
       </div>
     );
   }

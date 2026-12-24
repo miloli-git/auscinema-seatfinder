@@ -1,5 +1,8 @@
 # together-movie-picker — contract (acceptance source of truth)
 
+> **Superseded.** The Seats together screen, and every web file named here that belonged to it, was removed
+> when the film screen took over. Kept as a record. For how it runs today see [`architecture.md`](architecture.md).
+
 Tests AND implementation target THIS. Build targets:
 - `apps/web/src/api.ts`
 - `apps/web/src/components/TogetherView.tsx`
