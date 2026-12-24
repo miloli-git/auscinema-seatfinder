@@ -14,7 +14,7 @@ tiered refresh (`packages/ingester/src/refresh.ts`) keep far-future titles out o
    `budgetPerChain`. Newly-discovered far-future sessions (T2) sit at the back every tick; a busy
    near-term cache can starve them so they never get their FIRST seat-map fetch → never enter the cache.
 
-Decision (Milo): **rolling horizon = `today .. today + 35 days`** (Australia/Sydney calendar),
+Decision: **rolling horizon = `today .. today + 35 days`** (Australia/Sydney calendar),
 config-overridable; reserve a per-chain budget lane for never-fetched sessions so far-future first
 ingest cannot be starved; surface the effective horizon on `/catalog` so the page can state coverage
 honestly.
@@ -149,7 +149,7 @@ export function horizonDate(today: string, horizonDays: number): string;
     (`sessions_new ≥ 1`, the far-future id is in `sessions`). Proves Parts 1+2+3 end-to-end.
 
 ## Live acceptance (the real gate — not unit)
-Against a disposable Postgres (NAS), schema-loaded:
+Against a disposable Postgres, schema-loaded:
 1. Seed a watch for Event cinemaId 96 (IMAX Sydney). Run `runRefreshTick` (real Event adapter OR a stub
    returning an Odyssey-shaped far-future session ~17–20 days out). Assert the far-future session is
    discovered AND seat-fetched in ONE tick despite near-term load (the starvation repro).

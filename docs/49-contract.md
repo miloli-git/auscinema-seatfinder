@@ -7,7 +7,7 @@ acceptance test that *verifies* it end-to-end is a real query: "2 seats in a rea
 for The Odyssey — how far ahead do I need to look, given most are pre-booked?" That requires a capability
 the product doesn't have yet: a **forward-scan lead-time finder** that, across upcoming sessions, finds
 the earliest one with a qualifying adjacent block AND reports a per-session sold/availability timeline.
-Decision (Milo): **general finder, report both** — soonest qualifying pair AND the busiest near-term
+Decision: **general finder, report both** — soonest qualifying pair AND the busiest near-term
 sessions.
 
 ## Architecture (two parts)
