@@ -2,7 +2,8 @@
 # Also used, with another command, by refresh, ingester and watcher.
 FROM node:24-alpine AS build
 WORKDIR /app
-COPY package*.json tsconfig*.json ./
+# The web build reads the changelog for "What's new".
+COPY package*.json tsconfig*.json CHANGELOG.md ./
 COPY packages ./packages
 COPY apps ./apps
 RUN npm ci

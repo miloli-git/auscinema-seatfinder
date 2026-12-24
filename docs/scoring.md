@@ -70,6 +70,9 @@ its own copy in `apps/web/src/format.ts`, and a test keeps the two equal. The ot
 
 ## Changing the curve
 
+The page explains the score in `apps/web/src/components/HelpDialog.tsx`. Its tests check the numbers against
+the code, but reread the words too.
+
 The cache stores scores, so raise `SCORE_VERSION` with the curve. `session_seats.score_version` records
 which curve wrote a score. `packages/ingester/src/rescore.ts` moves cached scores from the first curve to
 this one without asking a chain. It knows only the first curve, so a later change needs its own way over.

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { AreaKind, ScoredSeatMap, Seat } from "../types";
 import { seatQuality } from "../format";
 import { bestSeats } from "../seatPick";
+import { OpenHelp } from "./HelpDialog";
 
 interface Props {
   map: ScoredSeatMap;
@@ -55,6 +56,7 @@ function showPick(box: HTMLElement): void {
 }
 
 export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
+  const openHelp = useContext(OpenHelp);
   const highlightIds = useMemo(() => new Set(highlightSeatIds ?? []), [highlightSeatIds]);
 
   const scoreById = useMemo(() => {
@@ -129,13 +131,14 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
   return (
     <>
       {approximate && (
-        <span
-          className="confidence-chip"
+        <button
+          type="button"
+          className="chipbtn"
           title="Hoyts doesn't publish seat coordinates; positions are inferred from order."
-          aria-label="Seat positions approximate: Hoyts doesn't publish seat coordinates; positions are inferred from order."
+          onClick={openHelp}
         >
-          Seat positions approximate
-        </span>
+          <span className="confidence-chip">Seat positions approximate ?</span>
+        </button>
       )}
       <div className="screen" aria-hidden="true">
         SCREEN
@@ -230,7 +233,10 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
             </span>
           )}
           <span>
-            <span className="sw sw--sold" /> sold
+            <span className="sw sw--weak" /> free, low score
+          </span>
+          <span>
+            <span className="sw sw--sold" /> sold or set aside
           </span>
         </span>
         <span className="classes">

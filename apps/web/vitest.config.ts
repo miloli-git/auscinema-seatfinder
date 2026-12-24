@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { version } from "../../package.json";
+import { whatsNew } from "./whatsNew";
 
 process.env.VITE_APP_VERSION = version;
 
@@ -8,6 +9,7 @@ process.env.VITE_APP_VERSION = version;
 // the pure-logic Layer 2 suites don't, but a single jsdom env keeps config flat.
 export default defineConfig({
   plugins: [react()],
+  define: whatsNew,
   test: {
     globals: true,
     environment: "jsdom",

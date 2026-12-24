@@ -91,9 +91,8 @@ phone, choosing a time opens its seat map on the full screen, with Book at the b
 
 ## [1.0.0] — 2026-07-06
 
-First complete release, formally accepted against the canonical live test: the page and the
-lead-time CLI independently agree on the earliest date a qualifying seat pair exists for
-The Odyssey at IMAX Sydney.
+First complete release: it finds the earliest date with two good seats together, checked live on
+The Odyssey at IMAX Sydney, where the page and a separate command-line tool gave the same date.
 
 ### Chains and data
 - Adapters for all four AU chains — Event, Hoyts, Reading, Village — each against the chain's own

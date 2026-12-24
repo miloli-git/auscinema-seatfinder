@@ -237,6 +237,86 @@ h3 {
   font-weight: 800;
 }
 
+/* The name and the help button share one line at 360px. */
+@media (max-width: 400px) {
+  .topbar,
+  .brand {
+    gap: var(--sp-2);
+  }
+  .brand__name {
+    font-size: 17px;
+  }
+}
+.helpbtn {
+  flex: none;
+  width: var(--tap);
+  padding: 0;
+  font-weight: 700;
+}
+
+/* Help: how scores work, and what's new */
+.help {
+  width: min(620px, 100%);
+  max-width: none;
+  max-height: 100dvh;
+  padding: var(--sp-4) max(var(--sp-4), env(safe-area-inset-right)) max(var(--sp-4), env(safe-area-inset-bottom))
+    max(var(--sp-4), env(safe-area-inset-left));
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  line-height: 1.4;
+  overscroll-behavior: contain;
+}
+.help::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+html:has(.help[open]) {
+  overflow: hidden;
+}
+.help__head {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.help__head :last-child {
+  margin-left: auto;
+}
+.help__list,
+.help__list dd,
+.help__release p {
+  margin: 0;
+}
+.help__list dt,
+.help__release h3 {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink);
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+.help__release h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-3);
+}
+.help__release h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink);
+}
+.help__release small {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 400;
+}
+.help__release ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+}
+
 /* Search crumb bar (collapsed form) */
 .searchbar {
   display: flex;
@@ -677,9 +757,19 @@ input[type="checkbox"] {
   font-weight: 650;
   margin: 0 0 var(--sp-2);
 }
-/* .hero has no padding of its own (children self-inset), so align the chip with .hero__head/.screen. */
-.hero > .confidence-chip {
-  margin: 0 var(--sp-5) var(--sp-2);
+.chipbtn {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: 0 var(--sp-5);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.chipbtn .confidence-chip {
+  margin: 0;
 }
 .sess__sub {
   display: block;
@@ -897,6 +987,10 @@ input[type="checkbox"] {
 .seat[data-paired] {
   box-shadow: inset 0 0 0 1px rgba(255, 170, 24, 0.75);
 }
+/* A bright ring would make a weak couples seat stand out more than a better plain one. */
+.seat[data-paired][data-q="weak"]:not([data-best], .seat--hi) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--q-weak) 40%, transparent);
+}
 
 .hero__msg {
   padding: var(--sp-5) var(--sp-5) var(--sp-6);
@@ -954,6 +1048,9 @@ input[type="checkbox"] {
     var(--q-sold) 0 3px,
     var(--q-sold-hatch) 3px 6px
   );
+}
+.sw--weak {
+  border: 1px solid var(--q-weak);
 }
 .sw--best {
   outline: 2px solid #ffffff;
@@ -1128,8 +1225,8 @@ input[type="checkbox"] {
 .rareseats__row {
   list-style: none;
   /* Room for the focus ring, which the scrolling box would cut off. */
-  margin: 0 -3px;
-  padding: 3px;
+  margin: 0 -4px;
+  padding: 4px;
   display: flex;
   gap: var(--sp-2);
   overflow-x: auto;

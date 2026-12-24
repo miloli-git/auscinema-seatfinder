@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { UpstreamError } from "@auscinema/core";
+import { UpstreamError, rankSeats, scoreAvailableSeats } from "@auscinema/core";
 import { HoytsAdapter, type FetchJson } from "./index.js";
 
 // Compiled test lives in dist/; fixtures are committed at ../fixtures relative to the package root.
@@ -63,6 +63,25 @@ test("getSeatMap: decodes daybed groups, areas, index geometry and spacers", asy
   // Structural gaps preserved as spacers so column geometry stays aligned.
   const spacers = map.seats.filter((s) => s.status === "spacer");
   assert.ok(spacers.length > 0, "spacers preserved");
+});
+
+test("wheelchair and carer seats are never a pick, and every ordinary free seat still is", async () => {
+  // 48 recliners and 10 daybeds free, 1 recliner held, 3 wheelchair spaces free.
+  const map = await adapterReturning(loadFixture("seats.midcin-58337.json")).getSeatMap("MIDCIN:58337");
+  const wheelchair = map.seats.filter((s) => s.accessible);
+  assert.deepEqual(wheelchair.map((s) => [s.name, s.status]), [["B7", "special"], ["B6", "special"], ["B3", "special"]]);
+  assert.equal(map.seats.filter((s) => s.status === "available").length, 58);
+  assert.equal(map.seats.filter((s) => s.status === "unavailable").length, 1);
+  for (const { seat } of [...rankSeats(map), ...scoreAvailableSeats(map)]) assert.ok(!seat.accessible, `${seat.name} is a pick`);
+
+  const statusOf = async (change: Record<string, unknown>) => {
+    const raw = { areas: [], rows: [{ name: "A", seats: [{ id: 1, name: "A1", areaId: 1, ...change }] }] };
+    return (await adapterReturning(raw).getSeatMap("MIDCIN:1")).seats[0]?.status;
+  };
+  assert.equal(await statusOf({ typeId: "carer" }), "companion");
+  assert.equal(await statusOf({ typeId: "companion" }), "companion");
+  assert.equal(await statusOf({ typeId: "wheelchair", sold: true }), "sold");
+  assert.equal(await statusOf({ typeId: "carer", unavailable: true }), "unavailable");
 });
 
 test("getSeatMap: maps sold seats and front->back row indices", async () => {
