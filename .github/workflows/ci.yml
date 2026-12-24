@@ -27,8 +27,8 @@ jobs:
       # api/ingester db tests self-skip without this; the service makes them run for real.
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/auscinema_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -43,8 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -61,8 +61,8 @@ jobs:
         docker compose -p seatfinder-ci --env-file deploy/ci/stack.env
         -f deploy/docker-compose.yml -f deploy/ci/docker-compose.ci.yml
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       # Name the services: a bare `up` also starts `refresh`, which calls the real chains.

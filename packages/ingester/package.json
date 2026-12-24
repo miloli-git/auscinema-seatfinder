@@ -26,10 +26,10 @@
     "@auscinema/adapter-hoyts": "*",
     "@auscinema/adapter-reading": "*",
     "@auscinema/adapter-village": "*",
-    "pg": "^8.13.1"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "@types/pg": "^8.11.10"
+    "@types/pg": "^8.23.1"
   }
 }
