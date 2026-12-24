@@ -274,6 +274,7 @@ function assertCatalogShape(body: CatalogResponse): void {
     "horizonDate",
     "maxCachedDate",
     "movies",
+    "rare",
     "titles",
   ]);
   for (const movie of body.movies) assert.deepEqual(Object.keys(movie).sort(), ["chain", "id", "name"]);
