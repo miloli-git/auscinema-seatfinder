@@ -30,7 +30,8 @@ function renderList(titles: CatalogTitle[]) {
 describe("MovieList", () => {
   it("shows a film on two chains as one button that names both, and picks the whole film", () => {
     const onSelect = renderList(TITLES);
-    fireEvent.click(screen.getByRole("button", { name: "Dune: Part Two Event Cinemas, Village" }));
+    // No space without the layout in styles.css. film.spec.ts checks the name a browser gives.
+    fireEvent.click(screen.getByRole("button", { name: "Dune: Part TwoEvent Cinemas, Village" }));
     expect(onSelect.mock.calls[0]![0].entries.map((e: CatalogTitle) => e.movieKey)).toEqual(["event:555", "village:555"]);
     expect(document.querySelectorAll(".movielist__grid button")).toHaveLength(2);
   });

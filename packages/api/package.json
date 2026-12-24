@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@auscinema/ingester": "*",
-    "@types/node": "^20.0.0",
+    "@types/node": "^24.0.0",
     "@types/pg": "^8.11.10"
   }
 }
