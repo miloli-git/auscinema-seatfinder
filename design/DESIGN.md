@@ -1,66 +1,87 @@
-# DESIGN.md — AusCinema Seat Finder (locked v1)
+---
+house-floors: yes
+surface: phone
+visibility: shared
+exceptions: none
+---
 
-Seat-map-as-hero rebuild, shipped 2026-06-24. Tokens: `design/tokens.css`. Static reference:
-`design/mock-v1.html`. Applied in `apps/web/src/styles.css` + components.
+# Seat Finder design
 
-## 1. Overview / Narrative
-A purpose-built tool, not a SaaS dashboard. The product thesis — "which seat is actually worth
-sitting in" — is the hero: a heat-mapped auditorium plan you can read at a glance. Everything else
-(search, tuning) collapses out of the way once you've searched. Dark-only by intent; confident,
-functional, terse. Distinctive marks: the ◐ half-moon wordmark, a restrained amber+blue accent pair
-(deliberately not the purple-gradient AI cliché), and the seat heatmap itself.
+A white page, black type, one berry accent, a header in the cinema chain's red, and a dark auditorium
+where the best seats glow. The values live in the `:root` block of
+[`apps/web/src/styles.css`](../apps/web/src/styles.css). That file is the only copy: change a value
+there, and change this page when a rule changes.
 
-## 2. Layout
-- **Top bar:** ◐ wordmark + a pill-shaped **search crumb** ("Movie · Chain · Cinema · Date · Refine")
-  that toggles the form drawer. Progressive disclosure: tuning is hidden until asked for.
-- **Refine drawer:** the full query + seat-preference form, in a 2-col grid (1-col under 560px).
-  Open by default on first load; auto-collapses to the crumb after a successful search.
-- **Stage (post-search):** 2-col grid — a **ranked session rail** (320px) on the left, the **hero
-  seat map** filling the rest. Under 900px it stacks; the rail becomes a horizontal scroll-snap strip.
-- **Hero:** session head (time · format, cinema/screen/seats) + Book CTA, the curved SCREEN marker,
-  the seat grid (scrolls inside its own box), then the quality ramp + legend + class tags.
-- **Mobile:** Book is a sticky bar pinned to the thumb zone. Nothing forces horizontal page scroll
-  (`* { min-width: 0 }` + per-region `overflow-x:auto`).
+`house-floors` means the shared accessibility, motion, metadata and layout minimums apply. The ones
+that shape this app are listed under [Floors](#floors). The look is Seat Finder's own.
 
-## 3. Typography
-System stack (`ui-sans-serif, system-ui, …`) — no Inter, no webfont. A 1.25-ish scale:
-12 / 14 / 16(base) / 20 / 25 / 32. Headlines 700–750 with slight negative tracking; body 1.55
-line-height; numerals tabular in score pills. Plain-language control labels ("How far back",
-"Aisle ↔ centre") over the old abstract math.
+## Colour
 
-## 4. Color
-Tokens in `tokens.css`. Surfaces ramp #0a0c10 → #1b2030; text #eef2f8 / #aeb7c6 / #818b9c (AA on bg).
-Accents: amber `--accent #f5b941` (actions, brand), blue `--info #5aa9ff` (focus, screen).
-**Seat-quality ramp (the core signal):** warm "marquee" ladder — weak `#755551` → ok `#9c5030` →
-good `#d95f3b` → great `#ff9e4d` → elite `#ffdf66`; sold = neutral grey + diagonal hatch (never
-red); best-pick = white outline + gold glow. Five discrete steps via `data-q`, so "good vs meh"
-reads instantly (v0's continuous lerp made every available seat look the same). Rationale (#99,
-2026-07-12): all four AU chains brand in red (Event `#d61023`, Hoyts `#cd242c`, Village `#eb1a22`,
-from their own CSS; Reading CF-gated, logo red), so per-chain quality ramps would be
-indistinguishable and a literal red-for-good ramp only works because sold is hatched grey. One warm
-incandescent ramp matches every chain's handoff page and the light-page rose swatch ramp at once.
-Chain identity lives on the **frame**: the seat-map hero's header band + Book CTA take the session
-chain's brand red (`.hero[data-chain]`, tokens `--chain-*`).
+| Part | Tokens | Rule |
+|---|---|---|
+| Page | `--paper` `#ffffff`, `--cloud` `#f7f7f7` | White page. Cloud for controls and quiet panels |
+| Text | `--ink` `#000000`, `--ink-2` `#333333`, `--muted` `#666666` | Reading, second line, labels |
+| Lines | `--line`, `--line-2` | Black at 10% and 18%. No solid hex on a border |
+| Selected | `--berry` `#a8133a`, with `--blush` `#f6e3e6` behind a selected card | Berry marks the selected item and nothing else. Links, focus, values and scores are not berry |
+| Highlight | `--accent` `#ffaa18` | Primary button hover, premium format tags, the block of seats together |
+| Chain | `--chain-event` `#d61023`, `--chain-hoyts` `#cd242c`, `--chain-reading` `#e03131`, `--chain-village` `#e5181f` | Seat map header and its Book button. White text reaches 4.5:1 on each |
+| Auditorium | `--pit` `#14171a`, `--pit-text`, `--pit-muted` | The only dark area: screen, seats and legend |
+| Poster captions | `--block-*` | One colour per film, always the same one. White text, black on mustard |
 
-## 5. Components
-- **Score pill** (rail): tabular number + "best" caption, banded elite/great/good.
-- **Session row** (`.sess`): button, `aria-pressed` selected state, drives the hero.
-- **Seat** (`.seat[data-q]`): 22px tile; `data-best` outline; `data-paired` inset ring.
-- **Chips** (cinemas selected / seat classes), **checklist** (filterable cinema picker), **ramp bar**.
-- **Buttons:** primary (amber), ghost (the crumb/Refine toggle); 44px min height.
+### Seat ramp
 
-## 6. States & Motion
-- **Loading:** "Searching sessions…", "Loading seat map…"; submit disabled until ready.
-- **Empty:** first-run guidance card; "Pick a session…" before a hero map loads.
-- **Error:** `role=alert` banner for search; inline warn hints for cinema/movie/seat-map failures.
-- **Focus:** global `:focus-visible` (2px blue outline) on every interactive element.
-- **Motion:** 0.12–0.14s ease-out-quint on hover/border only. No bounce, no layout animation.
+Five steps, warm and brighter as the seat gets better. The score comes from the server; the page only
+picks the step.
 
-## Re-critique delta (v0 → v1)
-- Technical audit ~12/20 → ~18/20. Responsive **1 → 4** (overflow gone, sticky book, 44px targets,
-  horizontal rail). A11y **2 → 3** (focus-visible, seat-map alt). Anti-patterns **3 → 4** (no Inter,
-  real scale, distinctive hero).
-- Nielsen ~30/40 → ~33/40. Aesthetic/minimalist **3 → 4** (progressive disclosure killed the
-  control-wall and the desktop empty void).
-- Remaining (intentional / lower priority): individual seats aren't keyboard-focusable (grid is an
-  `img` with alt — fine for a heatmap); no keyboard shortcuts / saved queries.
+| Step | On the dark map | On the white page |
+|---|---|---|
+| Elite | `#ffdf66`, wide glow | `#7c1d1d` |
+| Great | `#ff9e4d`, glow | `#c23f3f` |
+| Good | `#d95f3b`, faint glow | `#f2a0a0` |
+| OK | `#9c5030` | `#f6e3e6` |
+| Weak | `#755551` | `#f7f7f7` |
+
+- Weak seats can be booked, so they must stay visible: at least 2.68:1 on the room and 2.13:1 against a
+  sold seat. `apps/web/src/ramp.test.ts` checks both.
+- A sold seat is grey with a diagonal hatch, never red, so it does not depend on colour.
+- A best pick has a white outline. A block of seats together has an amber one inside it.
+- The top step on white is maroon, not berry, so a high score never looks selected.
+
+## Type
+
+| Use | Font | Weights |
+|---|---|---|
+| Headings, times, scores, main buttons | Jost | 600 to 800 |
+| Everything else | Hanken Grotesk | 400 to 700 |
+
+- Both are variable fonts under the SIL Open Font License, served by the site itself from
+  [`apps/web/src/fonts`](../apps/web/src/fonts), with their licences beside them. They are cut down to
+  Latin letters, about 24 KB each. Other scripts use the system font.
+- The heading font is preloaded. Resized system fonts hold the space until both arrive, so the page
+  does not jump.
+- Sizes: 12 labels, 14 controls, 16 body, 20, 25. At 560px and below, controls are 15 and body is 17.
+- Fields use the body size, because iOS zooms the page for anything under 16.
+
+## Layout
+
+- One column on phones. The page never scrolls sideways at 360px; the seat map, the date strips and the
+  Seats together grid scroll inside their own box.
+- Day strips stay on one scrolling line.
+- On phones Book is fixed to the bottom, with the session it books. Wider screens have it in the header.
+- Seat tiles are 22px, wider for recliners and daybeds. They are a picture, not buttons.
+
+## Floors
+
+- Every control is at least 44px tall (`--tap`).
+- The focus ring is black with a white gap, so it shows on white, red and the dark map.
+- State is never colour alone: selected items also change weight or fill and say so to a screen reader,
+  and date cells differ by border and label.
+- Motion is limited to short colour changes and a 2px lift on posters, and is off for people who ask for
+  reduced motion. No `will-change`, no scroll listeners.
+- Gradients name their colour space (`in oklab`). The sold hatch has hard stops and does not need one.
+- Status text is honest: old, unmatched or uncovered data never reads as "no seats".
+
+## History
+
+The look grew from Direction G in [the seven explorations](iterations/README.md).
+[`mock-v1.html`](mock-v1.html) is the first, dark version, kept as a record.

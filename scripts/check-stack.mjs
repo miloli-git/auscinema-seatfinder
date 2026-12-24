@@ -172,6 +172,10 @@ async function checkHeaders() {
   const cacheable = !asset.headers.get("cache-control")?.includes("no-store");
   report("asset headers", asset.ok ? commonHeaderProblem(asset) : `got ${asset.status}`);
   report("assets stay cacheable", cacheable ? null : "sent no-store");
+  // A missing font would come back as the page with status 200, and the app would quietly use another.
+  const font = html.match(/href="(\/assets\/[^"]+\.woff2)"/)?.[1];
+  const sent = font && Buffer.from(await (await fetch(`${base}${font}`)).arrayBuffer());
+  report("heading font", sent?.subarray(0, 4).toString("latin1") === "wOF2" ? null : `no font at ${font ?? "the page"}`);
   report("API headers", commonHeaderProblem(await fetch(`${base}/healthz`)));
 }
 

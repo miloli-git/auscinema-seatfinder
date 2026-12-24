@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
+    // Without this a stylesheet imports as an empty string, and ramp.test.ts reads the real one.
+    css: true,
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
   },

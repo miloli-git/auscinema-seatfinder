@@ -5,7 +5,7 @@ Finder, run as a deliberate [Double Diamond](https://www.designcouncil.org.uk/ou
 cycle: understand the real problem, define it sharply, explore solutions, then deliver. Lo-fi
 throughout — no polished mocks until the structure is validated.
 
-It is the *why* that precedes the locked [`../DESIGN.md`](../DESIGN.md) spec and the seven visual
+It is the *why* that precedes the [`../DESIGN.md`](../DESIGN.md) spec and the seven visual
 [`../iterations/`](../iterations/). The polished public presentation of the exploration lives in the
 [case study](https://miloli-git.github.io/auscinema-seatfinder/case-study.html); this folder is the
 "show your work" record behind it.

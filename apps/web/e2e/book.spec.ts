@@ -1,52 +1,10 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import * as together from "./fixtures/together.fixture";
-import {
-  availabilityResponse,
-  bestResponse,
-  catalogResponse,
-  CINEMA,
-  DAY,
-  EVENING,
-  MOVIE,
-  optionsResponse,
-  seatmapResponse,
-} from "./fixtures/movies.fixture";
+import { CINEMA, DAY, EVENING, MOVIE } from "./fixtures/movies.fixture";
+import { installRoutes } from "./fixtures/routes";
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
-
-/** Serve every API route from fixtures and stop anything that would leave this machine. */
-async function installRoutes(page: Page, baseURL: string): Promise<void> {
-  await page.context().route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.host === "chain.example.test") {
-      return route.fulfill({ contentType: "text/html", body: "<title>Chain booking page</title>" });
-    }
-    if (url.origin !== new URL(baseURL).origin) return route.abort();
-    const party = Number(url.searchParams.get("party") ?? 2);
-    const minScore = Number(url.searchParams.get("minScore") ?? 74);
-    switch (url.pathname) {
-      case "/catalog":
-        return route.fulfill({ json: catalogResponse() });
-      case "/options":
-        return route.fulfill({ json: optionsResponse(party, minScore) });
-      case "/availability":
-        return route.fulfill({
-          json: availabilityResponse(party, minScore, url.searchParams.get("cinemaId")),
-        });
-      case "/seatmap":
-        return route.fulfill({ json: seatmapResponse(url.searchParams.get("sessionId") ?? "") });
-      case "/cinemas":
-        return route.fulfill({ json: [{ ...CINEMA, chain: "event" }] });
-      case "/movies":
-        return route.fulfill({ json: [MOVIE] });
-      case "/best":
-        return route.fulfill({ json: bestResponse() });
-      default:
-        return route.continue();
-    }
-  });
-}
 
 /** Click Book like a person would, and check it opens the chain's page in a new tab. */
 async function expectBookOpens(page: Page, book: Locator, url: string): Promise<void> {

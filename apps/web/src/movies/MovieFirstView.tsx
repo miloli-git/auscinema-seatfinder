@@ -237,9 +237,9 @@ export function MovieFirstView() {
   };
 
   const skipToResults = () => {
-    // Optional call, not just optional chaining on the ref: jsdom (the test environment) doesn't
-    // implement scrollIntoView at all, so a plain `?.scrollIntoView(...)` still throws there.
-    resultsRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    // Optional calls: the test environment (jsdom) has neither matchMedia nor scrollIntoView.
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    resultsRef.current?.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
   };
 
   // 47c fix #5: a DateAvailabilityStrip cell click (in the booking-detail panel below) applies that
