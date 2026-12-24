@@ -5,7 +5,13 @@
 // contract, so do not edit their values — only the shape may evolve if the contract itself
 // changes. Each call to the real API returns exactly ONE chain's options (§3, §6) — never mix
 // chains into a single OptionsResponse here.
-import type { AvailabilityDate, AvailabilityResponse, CatalogTitle, OptionsResponse } from "./types";
+import type {
+  AvailabilityDate,
+  AvailabilityResponse,
+  CatalogCinema,
+  CatalogTitle,
+  OptionsResponse,
+} from "./types";
 
 /** Verbatim from docs/47a-contract.md §6 "Request 1: Event". */
 export const EVENT_OPTIONS_FIXTURE: OptionsResponse = {
@@ -327,3 +333,27 @@ export const NO_GOOD_SEATS_AVAILABILITY_FIXTURE: AvailabilityResponse = {
     bestBlockScore: null,
   })),
 };
+
+/** The cinemas in the options fixtures above. */
+export const CATALOG_CINEMAS_FIXTURE: CatalogCinema[] = Object.values(OPTIONS_FIXTURES_BY_CHAIN).flatMap((r) =>
+  r.options.map((o) => ({ id: o.cinemaId, chain: o.chain, name: o.cinemaName })),
+);
+
+/** The same sessions from tomorrow on: with their own dates every one would count as started. */
+export function datedFromTomorrow(fixture: OptionsResponse, now: Date = new Date()): OptionsResponse {
+  const first = fixture.options.map((o) => o.date).sort()[0];
+  if (!first) return fixture;
+  const shift = Date.parse(now.toISOString().slice(0, 10)) - Date.parse(first) + 86_400_000;
+  return {
+    ...fixture,
+    options: fixture.options.map((o) => {
+      const date = new Date(Date.parse(o.date) + shift).toISOString().slice(0, 10);
+      return {
+        ...o,
+        date,
+        startsAt: date + o.startsAt.slice(10),
+        freshness: { ...o.freshness, asOf: now.toISOString() },
+      };
+    }),
+  };
+}

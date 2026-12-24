@@ -21,6 +21,7 @@ const API_ROUTES = [
   "/together",
   "/catalog",
   "/options",
+  "/availability",
 ];
 
 export default defineConfig(({ mode }) => {

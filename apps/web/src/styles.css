@@ -1369,18 +1369,27 @@ input[type="checkbox"] {
   font-size: var(--t-md);
   font-weight: 800;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .postercard__meta {
   font-size: var(--t-xs);
 }
-.movielist__chainpicker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin-top: var(--sp-1);
+.movielist__coverage {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
 }
-.movielist__chainpicker .chip {
-  font-size: var(--t-xs);
+.linkbtn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 0;
+  min-height: var(--tap);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .movieforward {
@@ -1392,6 +1401,9 @@ input[type="checkbox"] {
   align-items: center;
   gap: var(--sp-3);
 }
+.movieforward__head .btn {
+  flex: none;
+}
 .movieforward__title {
   margin: 0;
   font-family: var(--geo);
@@ -1399,36 +1411,56 @@ input[type="checkbox"] {
   font-size: var(--t-lg);
   line-height: 1.25;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.movieforward__title:focus {
+  outline: none;
+  box-shadow: none;
 }
 
-.contextbar {
-  display: grid;
-  gap: var(--sp-3);
-  background: var(--cloud);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--sp-4);
+.filmcontrols {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
 }
-.contextbar__row {
+.filmcontrols > .btn {
+  flex: none;
+  padding: 0 var(--sp-2);
+}
+.filmcontrols > .btn,
+.filmcontrols select {
+  /* The stepper's height: its buttons plus its border. */
+  min-height: calc(var(--tap) + 2px);
+}
+.filmcontrols__sort {
+  flex: 0 1 200px;
+  gap: var(--sp-1);
+}
+.filmcontrols__sort select {
+  padding: 0 0 0 6px;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.filmcontrols .stepper {
+  flex: none;
+}
+.filmcontrols .stepper__control {
+  padding: 0;
+  gap: 0;
+}
+@media (min-width: 561px) {
+  .filmcontrols > .btn {
+    padding: 0 var(--sp-4);
+  }
+}
+.filmsummary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: var(--sp-3);
 }
-.contextbar__group {
-  display: grid;
-  gap: var(--sp-3);
-}
-.contextbar__grouphint {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--t-sm);
-}
-.contextbar__days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
+.filmsummary .btn {
+  flex: none;
 }
 
 .stepper {
@@ -1482,58 +1514,172 @@ input[type="checkbox"] {
   color: var(--ink-2);
 }
 
-.optionlist {
-  display: grid;
-  gap: var(--sp-3);
-}
-.rail--options {
-  display: grid;
-  gap: var(--sp-2);
-}
-.optioncard {
-  align-items: flex-start;
-}
-.optioncard__main {
+/* A line that scrolls inside its own box, with room for the focus ring the box would clip. */
+.scrollrow {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-}
-.confidence-chip--inline {
-  margin: 0 0 0 var(--sp-2);
-  padding: 0 var(--sp-2);
-}
-/* 47c fixes #1/#2 — the date now shown on every card, and the day-grouped list. */
-.sess__date {
-  color: var(--ink-2);
-  font-weight: 650;
-}
-.optionlist__group {
-  display: grid;
   gap: var(--sp-2);
-}
-.optionlist__daybreak {
-  margin: var(--sp-3) 0 0;
-  font-family: var(--geo);
-  font-size: var(--t-sm);
-  font-weight: 700;
-  color: var(--ink-2);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-}
-.optionlist__group:first-child .optionlist__daybreak {
-  margin-top: 0;
-}
-.optionlist__dayfilter {
-  /* Room for the focus ring, which the scroll box would clip. */
+  overflow-x: auto;
   margin: calc(-1 * var(--sp-1));
   padding: var(--sp-1);
-  overflow-x: auto;
-  flex-wrap: nowrap;
 }
-.optionlist__dayfilter .chip {
+
+/* Film screen: the cinemas, with the seat map beside them where there is room. */
+.filmstage {
+  display: grid;
+  gap: var(--sp-5);
+  align-items: start;
+}
+.filmstage__panel:focus {
+  outline: none;
+  box-shadow: none;
+}
+.filmstage__panel > .empty {
+  display: none;
+}
+@media (min-width: 980px) {
+  .filmstage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .filmstage__panel {
+    position: sticky;
+    top: var(--sp-4);
+  }
+  .filmstage__panel > .empty {
+    display: block;
+  }
+  .filmstage__panel > .hero {
+    max-height: calc(100vh - var(--sp-6));
+    overflow-y: auto;
+  }
+}
+.cinemarows,
+.times {
+  list-style: none;
+}
+.cinemarows {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-5);
+}
+.cinemarow {
+  display: grid;
+  gap: var(--sp-2);
+}
+.cinemarow__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-2);
+}
+.cinemarow__name {
+  margin: 0;
+  font-family: var(--geo);
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.cinemarow__chain {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.cinemarow__head .confidence-chip {
+  margin: 0;
+}
+.cinemarow__main {
+  flex: 1;
+}
+.cinemarow__lead .score {
+  min-width: 52px;
+  padding: var(--sp-2);
+  font-size: var(--t-lg);
+  text-align: center;
+}
+.cinemarow__lead .score--part {
+  font-size: var(--t-base);
+}
+
+/* A score on the white page. Colour repeats what the number says. */
+.score {
   flex: none;
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font-family: var(--geo);
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.score[data-q="elite"] {
+  background: var(--sw-elite-bg);
+  color: var(--sw-elite-fg);
+}
+.score[data-q="great"] {
+  background: var(--sw-great-bg);
+  color: var(--sw-great-fg);
+}
+.score[data-q="good"] {
+  background: var(--sw-good-bg);
+  color: var(--sw-good-fg);
+}
+.score[data-q="ok"] {
+  background: var(--sw-ok-bg);
+  color: var(--sw-ok-fg);
+}
+.score[data-q="weak"] {
+  background: var(--sw-weak-bg);
+  color: var(--sw-weak-fg);
+}
+.score--part {
+  border: 1px dashed var(--muted);
+  color: var(--ink-2);
+}
+.score--none {
+  color: var(--muted);
+}
+
+/* The day's other times: one scrolling line on phones, wrapped where there is room. */
+.times > li {
+  flex: none;
+}
+@media (min-width: 980px) {
+  .times {
+    flex-wrap: wrap;
+  }
+}
+.time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
   white-space: nowrap;
+  cursor: pointer;
+}
+.time:hover {
+  border-color: var(--line-2);
+}
+.time[data-old] {
+  border-style: dotted;
+  border-color: var(--muted);
+}
+.time[aria-pressed="true"] {
+  border: 2px solid var(--berry);
+  background: var(--blush);
+}
+.time__clock {
+  font-family: var(--geo);
+  font-weight: 700;
+}
+.time__format {
+  color: var(--muted);
+  font-size: var(--t-xs);
 }
 
 .optionseatmap__actions {
@@ -1547,19 +1693,10 @@ input[type="checkbox"] {
 .movieforward__availability {
   color: var(--ink-2);
   font-size: var(--t-sm);
-  margin: 0 0 var(--sp-3);
+  margin: 0;
 }
 
-/* #47b compact date strip — 5 states distinguished by border weight/style + a text label, never by
- * color alone (grayscale scope, Slice 4). Horizontal scroll on narrow viewports (mobile-first): the
- * strip never forces the page itself to scroll sideways. */
-.datestrip {
-  display: flex;
-  gap: var(--sp-2);
-  overflow-x: auto;
-  padding: var(--sp-2) var(--sp-4);
-  margin: var(--sp-3) 0;
-}
+/* Day strip. The states differ by border and by word, never by colour alone. */
 .datestrip__cell {
   flex: none;
   min-width: 64px;
@@ -1579,7 +1716,9 @@ input[type="checkbox"] {
 }
 .datestrip__daynum {
   font-family: var(--geo);
-  font-size: var(--t-md);
+  font-size: var(--t-base);
+  line-height: 1.3;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -1587,6 +1726,7 @@ input[type="checkbox"] {
   font-size: var(--t-xs);
   line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
 }
 /* good-block: the one state worth a confident, filled-in look. */
 .datestrip__cell[data-state="good-block"] {
@@ -1612,13 +1752,19 @@ input[type="checkbox"] {
   color: var(--muted);
 }
 /* no-qualifying-block: plain/default — no extra weight or pattern. */
-/* not-cached: the least information, so the quietest cell. Kept readable: it can be tapped. */
-.datestrip__cell[data-state="not-cached"] {
+/* not-cached and all-started: nothing to pick, so the quietest cells. Kept readable: they can be tapped. */
+.datestrip__cell:is([data-state="not-cached"], [data-state="all-started"]) {
   background: transparent;
   color: var(--muted);
 }
-.datestrip__cell[data-state="not-cached"] .datestrip__daynum {
+.datestrip__cell:is([data-state="not-cached"], [data-state="all-started"]) .datestrip__daynum {
   color: var(--muted);
+}
+.datestrip__cell[aria-pressed="true"] {
+  border: 2px solid var(--berry);
+  background: var(--blush);
+  color: var(--ink);
+  font-weight: 650;
 }
 
 @media (prefers-reduced-motion: reduce) {

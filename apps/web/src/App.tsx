@@ -194,7 +194,7 @@ export function App() {
         )}
       </header>
 
-      {mode === "movies" && <MovieFirstView />}
+      {mode === "movies" && <MovieFirstView onSearchLive={() => setMode("best")} />}
 
       {mode === "together" && <TogetherView />}
 

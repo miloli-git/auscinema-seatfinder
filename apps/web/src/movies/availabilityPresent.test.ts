@@ -91,11 +91,28 @@ describe("composeHeaderSummary", () => {
       earliest: null,
       earliestLeadDays: null,
       party: 3,
-      dates: [date({ state: "no-qualifying-block" }), date({ date: "2026-07-17", state: "no-qualifying-block" })],
+      dates: [
+        date({ state: "no-qualifying-block", leadDays: 0 }),
+        date({ date: "2026-07-17", state: "no-qualifying-block", leadDays: 1 }),
+      ],
     });
     const summary = composeHeaderSummary(res, now);
     expect(summary).toBe("No good 3-seat block found in the next 2 days");
     assertNoForecastLanguage(summary);
+  });
+
+  it("counts the range to the last day judged, not the days on the strip", () => {
+    const gone = { earliest: null, earliestLeadDays: null };
+    const dates = [date({ state: "no-qualifying-block", leadDays: 0 }), date({ state: "no-qualifying-block", leadDays: 4 })];
+    expect(composeHeaderSummary(response({ ...gone, dates }), now)).toBe("No good 2-seat block found in the next 5 days");
+    expect(composeHeaderSummary(response({ ...gone, dates: [] }), now)).toBe("No sessions still to come that we know of");
+  });
+
+  it("says today, not 0 days out", () => {
+    const today = date({ leadDays: 0, soldHeldPct: null });
+    expect(composeHeaderSummary(response({ earliest: today, earliestLeadDays: 0 }), now)).toBe(
+      "Earliest 2 good seats: Thu 16 Jul (today)",
+    );
   });
 
   describe("#86 fix: honest fallback when earliest is null and the header must not claim a false absence", () => {
@@ -121,7 +138,7 @@ describe("composeHeaderSummary", () => {
         earliest: null,
         earliestLeadDays: null,
         party: 2,
-        dates: [date({ state: "not-cached", bestBlockScore: null, soldHeldPct: null, asOf: null })],
+        dates: [date({ state: "not-cached", leadDays: 0, bestBlockScore: null, soldHeldPct: null, asOf: null })],
         earliestStale: null,
       });
       const summary = composeHeaderSummary(res, now);
@@ -144,7 +161,7 @@ describe("composeHeaderSummary", () => {
       const noDataRes = response({
         earliest: null,
         earliestLeadDays: null,
-        dates: [date({ state: "not-cached", bestBlockScore: null, soldHeldPct: null, asOf: null })],
+        dates: [date({ state: "not-cached", leadDays: 0, bestBlockScore: null, soldHeldPct: null, asOf: null })],
         earliestStale: null,
       });
       const noDataSummary = composeHeaderSummary(noDataRes, now, { variesByDay: true, earliestParty: null });
@@ -202,7 +219,7 @@ describe("composeHeaderSummary", () => {
     expect(oneOut).toBe("Earliest 2 good seats: Thu 16 Jul (1 day out)");
 
     const noneInOne = composeHeaderSummary(
-      response({ earliest: null, earliestLeadDays: null, dates: [date({ state: "no-qualifying-block" })] }),
+      response({ earliest: null, earliestLeadDays: null, dates: [date({ state: "no-qualifying-block", leadDays: 0 })] }),
       now,
     );
     expect(noneInOne).toBe("No good 2-seat block found in the next 1 day");
@@ -241,7 +258,7 @@ describe("composeHeaderSummary", () => {
     });
 
     it("no good-block day anywhere -> honest no-seats copy without a stale party-N claim", () => {
-      const res = response({ earliest: null, earliestLeadDays: null, dates: [date({ state: "no-qualifying-block" })] });
+      const res = response({ earliest: null, earliestLeadDays: null, dates: [date({ state: "no-qualifying-block", leadDays: 0 })] });
       const summary = composeHeaderSummary(res, now, { variesByDay: true, earliestParty: null });
       expect(summary).toBe("No good seats found for your group in the next 1 day");
       expect(summary).not.toMatch(/No good \d+-seat/);

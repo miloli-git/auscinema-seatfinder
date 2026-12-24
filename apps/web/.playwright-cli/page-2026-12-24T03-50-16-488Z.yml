@@ -1,0 +1,11 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: ◐
+      - heading "AusCinema Seat Finder" [level=1] [ref=e7]
+    - tablist "Search mode" [ref=e8]:
+      - tab "Movies" [selected] [ref=e9] [cursor=pointer]
+      - tab "Seats together" [ref=e10] [cursor=pointer]
+      - tab "Best seat" [ref=e11] [cursor=pointer]
+  - generic [ref=e12]: Loading titles…
+  - contentinfo [ref=e13]: Seat Finder 2.0.0-dev

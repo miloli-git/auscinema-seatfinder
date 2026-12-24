@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayCinemaName, fitTierLabel, freshnessLabel, optionFormatBadge } from "./present";
+import { dayNotice, displayCinemaName, fitTierLabel, freshnessLabel, optionFormatBadge } from "./present";
 import type { Option } from "./types";
 
 function option(overrides: Partial<Option>): Option {
@@ -116,5 +116,28 @@ describe("freshnessLabel", () => {
     expect(freshnessLabel({ asOf: "2026-07-21T03:50:00.000Z", state: "fresh" }, now)).toBe(
       "As of moments ago",
     );
+  });
+});
+
+describe("dayNotice", () => {
+  const NOW = Date.parse("2026-07-21T06:00:00.000Z");
+  const stale = { asOf: "2026-07-21T01:00:00.000Z", state: "stale" } as const;
+  const good = { fitTier: "together", togetherCount: 2, bestBlockScore: 80, effectiveParty: 2 } as const;
+
+  it("is silent when a recent check found good seats, or there is nothing to judge", () => {
+    expect(dayNotice([option(good), option({})], 74, NOW)).toBeNull();
+    expect(dayNotice([], 74, NOW)).toBeNull();
+  });
+
+  it("says no session reaches the score for that day's own headcount", () => {
+    expect(dayNotice([option({ effectiveParty: 4 })], 80, NOW)).toMatch(/^No session has 4 seats together scoring 80 or more/);
+    expect(dayNotice([option({ effectiveParty: 4, fitTier: "nearby", bestBlockScore: 90 })], 80, NOW)).toMatch(/^No session has/);
+  });
+
+  it("never turns old data into no seats", () => {
+    expect(dayNotice([option({ ...good, freshness: stale })], 74, NOW)).toBe(
+      "The good seats here were last checked 5h ago, so they may have gone.",
+    );
+    expect(dayNotice([option({ effectiveParty: 1, freshness: stale })], 74, NOW)).toMatch(/when last checked, and some of those checks are old/);
   });
 });

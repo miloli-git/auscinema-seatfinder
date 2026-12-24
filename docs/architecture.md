@@ -99,7 +99,8 @@ deploy/watches.json ──seed──▶ Postgres.watches
                                   │
                     ┌─────────────┴──────────────┐
                     │  api (Fastify, DB-backed)   │
-                    │   GET /catalog   distinct movies/cinemas/dates in the DB
+                    │   GET /catalog   distinct movies/dates in the DB, and the
+                    │                  cinemas on an enabled watch
                     │   GET /together  filter sessions, join session_seats,
                     │                  findAdjacentBlocks(party, minScore), rank
                     │   GET /seatmap   LIVE, unchanged — the on-open confirm

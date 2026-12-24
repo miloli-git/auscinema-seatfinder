@@ -830,7 +830,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     };
   });
 
-  // GET /catalog — distinct movies / cinemas / dates in the cache, to populate the web pickers.
+  // GET /catalog — distinct movies / dates in the cache and the cinemas it covers, for the web pickers.
   app.get("/catalog", async (req: FastifyRequest) => {
     const q = req.query as Query;
     const db = requirePool();
@@ -871,6 +871,11 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     // any real cinema_name, so one blank-named row hid the real name for the whole (chain,
     // cinema_id). Same self-heal COALESCE; the correlated subquery is served by the existing #67
     // partial index (idx_sessions_chain_cinema_fetched — same shape, cinema_name variant).
+    //
+    // Only cinemas on an enabled watch: the page names these as the ones it covers, and a cinema taken
+    // off the watch list keeps its old rows.
+    const watched = `EXISTS (SELECT 1 FROM watches w
+                              WHERE w.enabled AND w.chain = sessions.chain AND sessions.cinema_id = ANY(w.cinema_ids))`;
     const cinemas = await db.query<{ id: string; name: string | null; chain: string }>(
       `SELECT id, name, chain FROM (
          SELECT DISTINCT ON (chain, cinema_id) cinema_id AS id, chain,
@@ -880,7 +885,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
                      AND s2.cinema_name IS NOT NULL AND s2.cinema_name <> ''
                    ORDER BY s2.fetched_at DESC LIMIT 1
                 )) AS name
-           FROM sessions ${where}
+           FROM sessions ${where === "" ? "WHERE" : `${where} AND`} ${watched}
           ORDER BY chain, cinema_id, cinema_name NULLS LAST
        ) c
         ORDER BY name NULLS LAST, id`,

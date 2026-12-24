@@ -75,21 +75,21 @@ for (const width of [360, 390]) {
       await expectTappable(page);
 
       await page.getByRole("button", { name: new RegExp(MOVIE.name) }).click();
-      const days = page.getByRole("tablist", { name: "Filter by day" });
-      await expectOneScrollingLine(days);
+      await expectOneScrollingLine(page.getByRole("group", { name: "Day" }));
       await expectFits(page);
       await expectTappable(page);
 
-      await page.locator(".optioncard").first().click();
+      await page.locator("[data-session]").first().click();
       const seat = page.locator('.seat[data-class="standard"]').first();
       await expect(seat).toHaveCSS("width", "22px");
       await expect(seat).toHaveCSS("height", "22px");
-      await expectOneScrollingLine(page.getByRole("group", { name: "Date availability" }));
       await expectFits(page);
       await expectTappable(page);
 
-      await page.getByRole("tab", { name: "Plan group" }).click();
-      await expect(page.locator(".stepper")).toHaveCount(DAYS);
+      await page.getByRole("button", { name: "Plan group" }).click();
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await expect(page.getByRole("slider", { name: "Min score" })).toBeVisible();
+      await expectOneScrollingLine(page.getByRole("group", { name: "Day" }));
       await expectFits(page);
       await expectTappable(page);
     });

@@ -134,6 +134,12 @@ describe("one film across chains", () => {
     expect(partial.availability.dates.map((d) => d.date)).toEqual(["2026-12-26"]);
   });
 
+  it("does not say a day has all started while a chain is missing", async () => {
+    const event = [option("event", TODAY, "17:00"), option("event", TOMORROW, "19:00")];
+    const film = await load(backend({ event, hoyts: new Error("500") }));
+    expect(film.availability.dates.map((d) => [d.date, d.missingChains])).toEqual([[TOMORROW, ["hoyts"]]]);
+  });
+
   it("still shows a chain whose /availability failed", async () => {
     const film = await load(backend({ event: [option("event", TOMORROW, "20:00")] }, { event: new Error("500") }));
     expect(film.options).toHaveLength(1);
@@ -249,6 +255,26 @@ describe("headcounts by day and request volume", () => {
     expect(film.chains[0]).toMatchObject({ status: "ready", failedParties: [6], error: "429: rate limit exceeded" });
     expect(film.failedChains).toEqual(["event"]);
     expect(stateOn(film, TOMORROW)).toBeUndefined();
+  });
+
+  it("asks for the default headcount only when a day has no count of its own", async () => {
+    const query = { ...QUERY, entries: ENTRIES.slice(0, 1) };
+    const all = backend({ event: bothDays });
+    const everyDay = new Map([TODAY, TOMORROW, "2026-12-26"].map((d) => [d, 5]));
+    const film = await load(all, { ...query, dayCounts: everyDay });
+    expect(all.fetchOptions.mock.calls.map(([q]) => q.party)).toEqual([5]);
+    expect(film.availability).toMatchObject({ variesByDay: false, party: 5 });
+
+    const some = backend({ event: bothDays });
+    const mixed = await load(some, { ...query, dayCounts: new Map([[TODAY, 5]]) });
+    expect(some.fetchOptions.mock.calls.map(([q]) => q.party)).toEqual([5, 2]);
+    expect(mixed.options.map((o) => o.effectiveParty)).toEqual([5, 2, 2]);
+  });
+
+  it("names the count every day uses when none has good seats", async () => {
+    const deps = backend({ event: [option("event", TODAY, "20:00", NO_BLOCK)] });
+    const film = await load(deps, { ...QUERY, dayCounts: new Map([[TODAY, 5]]) });
+    expect(composeHeaderSummary(film.availability)).toBe("No good 5-seat block found in the next 1 day");
   });
 
   it("sends chains x (distinct headcounts + 1) requests, four at a time", async () => {

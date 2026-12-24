@@ -67,6 +67,10 @@ picks the step.
 - One column on phones. The page never scrolls sideways at 360px; the seat map, the date strips and the
   Seats together grid scroll inside their own box.
 - Day strips stay on one scrolling line.
+- The film screen shows one day, with one row per cinema: its best session under the chosen sort, then
+  the other times by the clock. Each time carries its format and score. A dashed score such as "80 for 2"
+  is for a smaller block than the party, and a dash means no good seats. On phones the other times scroll
+  on one line. From 980px they wrap, and the seat map sits beside the cinemas.
 - On phones Book is fixed to the bottom, with the session it books. Wider screens have it in the header.
 - Seat tiles are 22px, wider for recliners and daybeds. They are a picture, not buttons.
 

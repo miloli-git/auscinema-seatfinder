@@ -628,6 +628,9 @@ test(
     "correctly-named rows for the same (chain, cinema_id) — same bug class as `movies`",
   { skip: dbSkip },
   async () => {
+    await requirePool().query(
+      `INSERT INTO watches (chain, cinema_ids, date_from, date_to) VALUES ('event', '{MIDCIN}', '2099-07-01', '2099-07-31')`,
+    );
     for (let i = 0; i < 5; i++) {
       await insertSession({ id: `cine-live-${i}`, cinemaId: "MIDCIN", cinemaName: "Hoyts Midtown" });
     }

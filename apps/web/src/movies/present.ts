@@ -1,7 +1,7 @@
 // Small presentation helpers for the option cards. Kept separate from the API-shape module
 // (types.ts) so display formatting can be unit-tested without dragging in components.
 
-import { chainLabel } from "../format";
+import { chainLabel, relativeTimeAgo } from "../format";
 import type { Chain } from "../types";
 import type { Option, OptionFreshness } from "./types";
 
@@ -71,6 +71,32 @@ export function fitTierLabel(o: Option, party: number): string | null {
     case "split":
       return `${o.togetherCount} of ${effectiveParty} seats (not adjacent)`;
   }
+}
+
+/** Seats for the whole party together, all above the minimum score. */
+export function hasGoodSeats(o: Option): boolean {
+  return o.fitTier === "together" && o.bestBlockScore !== null;
+}
+
+export function noGoodSeatsLabel(party: number): string {
+  return party === 1 ? "No good seat" : `No good seats for ${party} together`;
+}
+
+/** What to say above a day's cinemas when none of its sessions is known to have good seats now. */
+export function dayNotice(dayOptions: readonly Option[], minScore: number, now: number = Date.now()): string | null {
+  const first = dayOptions[0];
+  if (!first) return null;
+  const good = dayOptions.filter(hasGoodSeats);
+  if (good.some((o) => o.freshness.state === "fresh")) return null;
+  if (good.length > 0) {
+    const newest = good.map((o) => o.freshness.asOf).sort().at(-1)!;
+    return `The good seats here were last checked ${relativeTimeAgo(newest, now)}, so they may have gone.`;
+  }
+  const party = first.effectiveParty ?? 1;
+  const seats = party === 1 ? "a seat" : `${party} seats together`;
+  return dayOptions.some((o) => o.freshness.state === "stale")
+    ? `No session had ${seats} scoring ${minScore} or more when last checked, and some of those checks are old. Every session is still listed.`
+    : `No session has ${seats} scoring ${minScore} or more. Every session is still listed.`;
 }
 
 /**

@@ -19,6 +19,7 @@ describe("normalizeTitle", () => {
   it("ignores case, spaces, punctuation, apostrophes and hyphens", () => {
     expect(normalizeTitle("  Dune:  Part   Two  ")).toBe("dune part two");
     expect(normalizeTitle("Disney\u2019s Hexed")).toBe(normalizeTitle("Disney's Hexed"));
+    expect(normalizeTitle("Disney\u00b4s Hexed")).toBe(normalizeTitle("Disney's Hexed"));
     expect(normalizeTitle("Focker-in-Law")).toBe(normalizeTitle("Focker In-Law"));
     expect(normalizeTitle("Fast & Furious")).toBe(normalizeTitle("Fast and Furious"));
   });

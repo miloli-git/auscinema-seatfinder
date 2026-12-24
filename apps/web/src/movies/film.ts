@@ -1,8 +1,8 @@
 // One film across all its chains: fetch each chain, then merge what is still to come.
 // Fetching and merging are separate so a page left open can drop sessions as they start.
 //
-// Requests per load: chains x (distinct headcounts + 1). One /options per headcount, and a single
-// /availability, because everything in it that depends on the headcount is worked out from options.
+// Requests per load: at most chains x (distinct headcounts + 1). One /options per headcount in use,
+// and a single /availability, because everything in it that depends on the headcount is worked out from options.
 
 import { isUpcoming, sydneyNow } from "../format";
 import type { Chain } from "../types";
@@ -12,7 +12,7 @@ import {
   type AvailabilityQuery,
   type OptionsQuery,
 } from "./api";
-import { stablePartitionByDate } from "./groupOptions";
+import { stablePartitionByDate } from "./byDate";
 import type {
   AvailabilityDate,
   AvailabilityResponse,
@@ -107,10 +107,12 @@ export async function fetchFilm(query: FilmQuery, deps: FetchFilmDeps = {}): Pro
   const fetchOptions = deps.fetchOptions ?? apiFetchOptions;
   const fetchAvailability = deps.fetchAvailability ?? apiFetchAvailability;
   const { minScore } = query;
-  const parties = [...new Set([query.party, ...(query.dayCounts?.values() ?? [])])].sort((a, b) => a - b);
+  const dayCounts = query.dayCounts ?? new Map<string, number>();
+  const dayParties = [...new Set(dayCounts.values())];
+  const parties = dayParties.length > 0 ? dayParties : [query.party];
   // The largest headcount: a day that has no block for a smaller one has none for this either, so
   // its "sold-held-now" still holds.
-  const largestParty = parties[parties.length - 1]!;
+  const largestParty = Math.max(query.party, ...parties);
 
   const parts: FilmPart[] = query.entries.map(({ chain, movieKey }) => ({
     chain,
@@ -121,16 +123,15 @@ export async function fetchFilm(query: FilmQuery, deps: FetchFilmDeps = {}): Pro
     availability: null,
   }));
 
-  const optionTasks = parts.flatMap((part) =>
-    parties.map((party) => async () => {
-      try {
-        part.byParty.set(party, await fetchOptions({ movieKey: part.movieKey, party, minScore }));
-      } catch (err) {
-        part.failedParties.push(party);
-        part.error = err instanceof Error ? err.message : String(err);
-      }
-    }),
-  );
+  const loadOptions = (part: FilmPart, party: number) => async (): Promise<void> => {
+    try {
+      part.byParty.set(party, await fetchOptions({ movieKey: part.movieKey, party, minScore }));
+    } catch (err) {
+      part.failedParties.push(party);
+      part.error = err instanceof Error ? err.message : String(err);
+    }
+  };
+  const optionTasks = parts.flatMap((part) => parties.map((party) => loadOptions(part, party)));
   const availabilityTasks = parts.map((part) => async () => {
     try {
       part.availability = await fetchAvailability({ movieKey: part.movieKey, party: largestParty, minScore });
@@ -139,7 +140,17 @@ export async function fetchFilm(query: FilmQuery, deps: FetchFilmDeps = {}): Pro
     }
   });
 
-  await runLimited([...optionTasks, ...availabilityTasks], deps.maxParallel ?? FILM_MAX_PARALLEL, deps.signal);
+  const limit = deps.maxParallel ?? FILM_MAX_PARALLEL;
+  await runLimited([...optionTasks, ...availabilityTasks], limit, deps.signal);
+
+  // Every answer lists every session, so any one of them shows whether a day needs the default count.
+  const needsDefault = parts.filter((part) => {
+    const answers = [...part.byParty.values()];
+    return answers.length === 0 || answers.some((r) => r.options.some((o) => !dayCounts.has(o.date)));
+  });
+  if (!parties.includes(query.party)) {
+    await runLimited(needsDefault.map((part) => loadOptions(part, query.party)), limit, deps.signal);
+  }
   return { query, parts };
 }
 
@@ -278,14 +289,17 @@ export function buildFilm(data: FilmData, now: { date: string; time: string } = 
   const dates: AvailabilityDate[] = [];
   let earliestStale: AvailabilityDate | null = null;
   for (const date of maxCachedDate === null ? [] : datesBetween(today, maxCachedDate)) {
-    const { row, staleScore } = buildDay(
+    const party = partyFor(date);
+    const missingChains = chains.filter((c) => c.failedParties.includes(party)).map((c) => c.chain);
+    const { row: judged, staleScore } = buildDay(
       date,
       today,
       upcoming.filter((u) => u.option.date === date),
       started.some((s) => s.option.date === date),
     );
-    // "No sessions" would be a guess while a chain is missing, so the day is left out.
-    if (row.state === "not-cached" && failedChains.length > 0) continue;
+    // "No sessions" or "all started" would be a guess while a chain is missing, so the day is left out.
+    if ((judged.state === "not-cached" || judged.state === "all-started") && missingChains.length > 0) continue;
+    const row = missingChains.length > 0 ? { ...judged, missingChains } : judged;
     dates.push(row);
     if (earliestStale === null && row.state === "stale" && staleScore !== null) {
       earliestStale = { ...row, bestBlockScore: staleScore };
@@ -294,7 +308,9 @@ export function buildFilm(data: FilmData, now: { date: string; time: string } = 
   const earliest = dates.find((d) => d.state === "good-block") ?? null;
   const headline = earliest ?? earliestStale;
 
-  const variesByDay = new Set([...upcoming, ...started].map((p) => p.option.effectiveParty)).size > 1;
+  const partiesUsed = new Set([...upcoming, ...started].map((p) => partyFor(p.option.date)));
+  const variesByDay = partiesUsed.size > 1;
+  const onlyParty = partiesUsed.size === 1 ? [...partiesUsed][0]! : query.party;
   const ranked = upcoming.map((u) => u.option).sort(byMostTogether);
 
   return {
@@ -303,7 +319,7 @@ export function buildFilm(data: FilmData, now: { date: string; time: string } = 
     chains,
     failedChains,
     availability: {
-      party: headline ? partyFor(headline.date) : query.party,
+      party: headline ? partyFor(headline.date) : onlyParty,
       minScore: query.minScore,
       horizonDate: latest(parts.map((p) => p.availability?.horizonDate)) ?? maxCachedDate ?? today,
       maxCachedDate,
