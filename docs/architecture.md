@@ -4,6 +4,14 @@
 chain-agnostic core, one adapter per cinema chain behind a single interface, a Fastify API, two
 workers, and a React SPA. Scoring and UI are written once and serve every chain.
 
+There are two read paths. **Cached discovery** answers "which film, day and session" from Postgres.
+**Live reads** answer "which seat, right now" from the chain, and always run before the booking link.
+
+| Path | API routes | Used by |
+|---|---|---|
+| Cached | `/catalog`, `/options`, `/availability`, `/together` | film list, film page, Seats Together |
+| Live | `/seatmap`, `/best`, `/sessions`, `/movies`, `/cinemas` | seat maps everywhere, Best seat |
+
 ## Package layout
 
 ```
@@ -14,7 +22,7 @@ packages/
     hoyts/             @auscinema/adapter-hoyts      Azure APIM JSON; index-order geometry (approx adjacency)
     reading/           @auscinema/adapter-reading    Vista via AWS API-Gateway facade; bootstrap bearer token
     village/           @auscinema/adapter-village    Vista via Next.js handlers + Algolia session index
-  api/                 @auscinema/api          Fastify: cache, rate-limit, /seatmap (live) + /together /catalog (cached)
+  api/                 @auscinema/api          Fastify: live chain reads, cached discovery reads, rate limit
   ingester/            @auscinema/ingester     cache seed, one-shot ingest, and refresh workers -> Postgres
   watcher/             @auscinema/watcher      optional alert poller -> webhook
 apps/
@@ -49,7 +57,7 @@ Reading `"{cinemaId}|{sessionId}|{screenType}|{reservedSeating}"`, Village `"{ci
 and split it back inside `getSeatMap`. Per-chain request/response details are in
 [`endpoints.md`](endpoints.md); the scoring model in [`scoring.md`](scoring.md).
 
-## Mode 1 — live seat quality (shipped)
+## Live path: seat quality
 
 ```
 browser (SPA)                api (Fastify)                 adapter                 chain backend
@@ -68,24 +76,26 @@ The API holds an in-memory session cache and a per-IP rate limit so the browser 
 chains directly (sidesteps CORS and bot walls). Scoring is pure (`packages/core/src/scoring.ts`):
 gate on availability + allowed area kinds, then a weighted depth + centrality penalty → 0–100.
 
-## Mode 2 — Seats Together (cached cross-cinema discovery, shipped)
+## Cached path: discovery across cinemas
 
 A live sweep is too expensive, so the stack maintains a Postgres discovery index and the API serves
-queries from cache, re-verifying live only on open.
+queries from cache, re-verifying live only on open. The diagram shows Seats Together; the film list and
+film page read the same tables through `/catalog`, `/options` and `/availability`.
 
 ```
 deploy/watches.json ──seed──▶ Postgres.watches
                                   │
         ┌─────────────────────────┴──────────────────────────┐
-        │  ingester / refresh workers, reusing the 4 adapters │
-        │  per enabled watch, per date in range:              │
-        │    listSessions ▶ for each session: getSeatMap ▶ score (scoreAvailableSeats)
+        │  refresh worker, one tick every 15 min              │
+        │    listSessions per watch, for today .. today + 35 days
+        │    pick the sessions that are due, within a budget per chain
+        │    getSeatMap ▶ score (scoreAvailableSeats)
         │    DELETE+INSERT the session + its scored AVAILABLE seats (one tx)
-        │    one ingest_runs row per sweep; per-session isolation + backoff
+        │    one refresh_runs row per tick
         └─────────────────────────┬──────────────────────────┘
                                   ▼
                               Postgres
-                  watches · sessions · session_seats · ingest_runs
+                  watches · sessions · session_seats · refresh_runs · ingest_runs
                                   │
                     ┌─────────────┴──────────────┐
                     │  api (Fastify, DB-backed)   │
@@ -99,7 +109,7 @@ deploy/watches.json ──seed──▶ Postgres.watches
                     open a result ▶ live /seatmap confirm with the block highlighted ▶ book
 ```
 
-Live-reality notes (from `docs/seats-together-handover.md`):
+Notes:
 
 - **`session_seats` stores ALL available *scored* seats**, not in-zone-only — so party size `N`
   and `minScore` stay tunable at query time without re-fetching. `watch.min_score` is a query-time
@@ -107,19 +117,25 @@ Live-reality notes (from `docs/seats-together-handover.md`):
   adjacency break.
 - **Hoyts adjacency is approximate.** Hoyts exposes no metric coordinates; `col` is array-order
   index, so contiguity is index-order, not measured — labelled in results.
-- **The shipped web mode reads from cache and confirms live on open.** `/together` and `/catalog`
+- **Seats Together reads from cache and confirms live on open.** `/together` and `/catalog`
   are DB-backed; the drill-in path calls `/seatmap` with party/minScore so the booking moment uses
   the current live seat map, not just the cached block.
-- **Cache freshness is separated from query serving.** The legacy `ingester` compose service remains
-  a profile-gated seed/checkpoint tool, while the long-running `refresh` worker advances the
-  bounded-staleness discovery index under an advisory lock and dead-man freshness alert.
+- **Cache freshness is separated from query serving.** The long-running `refresh` worker keeps the
+  index current under an advisory lock, with an alert when no tick succeeds. The profile-gated
+  `ingester` service is only used to seed watches and for one-off sweeps.
+- **How old cached data may get depends on the date.** A session is due again after 1 hour (today and
+  tomorrow), 6 hours (2 to 7 days out) or 24 hours (later). It is labelled stale at 1.5 times that. Both
+  packages read the numbers from `packages/core/src/refresh-tiers.ts`.
+- **Only watched cinemas are covered.** Sessions outside `deploy/watches.json` are not in the cache, and
+  the API reports a chain with no data as `not_cached`, never as sold out.
 
-The full Postgres schema, watch model, and phasing are in
-[`../design/seats-together-design.md`](../design/seats-together-design.md) — not restated here.
+The schema is [`../db/schema.sql`](../db/schema.sql). The original design is in
+[`../design/seats-together-design.md`](../design/seats-together-design.md), and the refresh rules are in
+[`30-CONTRACTS.md`](30-CONTRACTS.md) and [`60-contract.md`](60-contract.md).
 
 ## Workers
 
-- **Ingester** (`packages/ingester`) — the Seats Together sweep above. Postgres-backed; reuses the
+- **Ingester** (`packages/ingester`) — the `refresh` loop above, plus `seed` and one-off sweeps. Postgres-backed; reuses the
   adapters via its own registry to stay decoupled from the watcher.
 - **Watcher** (`packages/watcher`) — independent, optional alert path. Polls a JSON-configured set
   of saved queries on an interval and fires Discord-style webhooks. Seat watches score available
@@ -134,7 +150,8 @@ The full Postgres schema, watch model, and phasing are in
 `tsc -b` project references stitch the workspaces together (`tsconfig.base.json` + per-package
 `tsconfig.json`). `npm run lint` runs ESLint across the monorepo with warnings treated as failures.
 `npm test` runs package suites against offline fixtures; DB-backed tests skip unless `DATABASE_URL`
-points at a disposable Postgres. `npm run test:e2e -w @auscinema/web` runs the route-mocked browser
+points at a disposable Postgres. `npm run docs:check` fails on private paths, private addresses and
+broken links. `npm run test:e2e -w @auscinema/web` runs the route-mocked browser
 acceptance flow, and `npm run smoke` runs `scripts/smoke.ts` against live backends. See the root
 [`README.md`](../README.md) for commands and
 [`../deploy/README.md`](../deploy/README.md) for the compose stack.

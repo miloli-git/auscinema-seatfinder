@@ -16,7 +16,7 @@ Webhook resolves `$WATCHER_WEBHOOK` → `config.notifier.webhookUrl` → console
 webhook URLs in the environment, not in tracked config.
 
 ```bash
-npm run check -w @auscinema/watcher   # single-shot (the NAS-cron entrypoint)
+npm run check -w @auscinema/watcher   # single-shot (for a host cron job)
 npm run watch -w @auscinema/watcher   # loop on pollIntervalMs (default 5 min), backing off on errors
 ```
 

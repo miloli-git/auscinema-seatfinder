@@ -1,7 +1,7 @@
 # P0 live-recompute + date-fix — contract (acceptance source of truth)
 
 Tests AND implementation target THIS. Branch `feat/together-live-recompute` (off
-`feat/together-movie-picker`). Companion: `reviews/FRESHNESS-REVIEW.md` (Codex).
+`feat/together-movie-picker`).
 
 ## Problem
 The Together drill-in "confirm" fetches the live seat map but only re-checks the ONE cached
@@ -27,7 +27,7 @@ Frozen tests (Codex authors): `packages/api/src/seatmap.test.ts` (NEW), and REWR
   `findAdjacentBlocks(seats: BlockSeat[], { minScore, size })` returns `SeatBlock[]` best-first;
   `BlockSeat = { id, rowLabel, row, col, score }`; `SeatBlock = { row, rowLabel, startCol, seatIds,
   avgScore, minScore }`. Already imported in `index.ts`.
-- Web: Vite/React 19, `vitest` + @testing-library/react (`apps/web`). All local on F:.
+- Web: Vite/React 19, `vitest` + @testing-library/react (`apps/web`).
 - Whole monorepo must stay green: per-package `npm test` + root `npm run typecheck`/`build`.
 
 ## API — `GET /seatmap` extension
@@ -47,7 +47,7 @@ Add OPTIONAL `party` + `minScore` query params (parsed identically to `/together
 - The recompute scores with the SAME `pref` the call already parsed → internally consistent with
   the returned `scored`. (v1 scoring-consistency assumption: the grid/ingester and the drill-in use
   the same default scoring profile; documented, per the freshness review. **Verified 2026-06-25**:
-  all NAS `watches.scoring` are NULL = default, so grid and drill-in score identically — the
+  all live `watches.scoring` are NULL = default, so grid and drill-in score identically — the
   divergence Codex flagged is dormant in v1. Revisit if a non-default-scoring watch is ever added.)
 - `blocks` = the best block per qualifying contiguous run, best-first (`core.findAdjacentBlocks`
   semantics), NOT every adjacent window. `block = blocks[0] ?? null`.

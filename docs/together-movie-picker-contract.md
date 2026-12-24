@@ -1,7 +1,6 @@
 # together-movie-picker — contract (acceptance source of truth)
 
-Tests AND implementation target THIS. Companion: `docs/movie-name-picker-scope.md` (Codex plan
-review = SHIP WITH FIXES, folded in). Build targets:
+Tests AND implementation target THIS. Build targets:
 - `apps/web/src/api.ts`
 - `apps/web/src/components/TogetherView.tsx`
 Frozen test (Codex authors): `apps/web/src/components/TogetherView.test.tsx` (REWRITE — ports the
@@ -11,7 +10,6 @@ Frozen test (Codex authors): `apps/web/src/components/TogetherView.test.tsx` (RE
 - Vite/React 19 + TypeScript, strict. Test runner: **vitest** + @testing-library/react (jsdom).
 - Test command (all of it must stay green): `cd apps/web && npm test` (`vitest run`) and
   `npm run typecheck` (`tsc --noEmit`).
-- All local on `F:\dev\auscinema-seatfinder` (no SSH/CRLF concerns).
 
 ## API / behaviour
 
