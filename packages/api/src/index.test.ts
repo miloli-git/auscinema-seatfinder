@@ -287,6 +287,24 @@ test("rate limit: forwarded clients behind Caddy get separate buckets", async ()
   assert.equal(otherClient.statusCode, 200);
 });
 
+test("rate limit: IPv6 visitors share a bucket per /64, IPv4 visitors get one each", async () => {
+  const server = buildServer({
+    adapters: { event: stubEventAdapter() },
+    rateLimit: { max: 1, windowMs: 60_000 },
+    logger: false,
+  });
+  const statusFor = async (visitor: string) => {
+    const headers = { "x-forwarded-for": visitor };
+    return (await server.inject({ method: "GET", url: "/healthz", headers })).statusCode;
+  };
+
+  assert.equal(await statusFor("2001:db8:1:1::1"), 200);
+  assert.equal(await statusFor("2001:db8:1:1::2"), 429, "same /64");
+  assert.equal(await statusFor("2001:db8:1:2::1"), 200, "another /64");
+  assert.equal(await statusFor("203.0.113.10"), 200);
+  assert.equal(await statusFor("203.0.113.11"), 200, "another IPv4 address");
+});
+
 test("trust proxy: forwarded addresses count only when a private proxy sends them", async () => {
   const server = buildServer({
     adapters: { event: stubEventAdapter() },

@@ -500,7 +500,7 @@ export interface BuildServerOptions {
    */
   maxSessions?: number;
   /**
-   * Per-IP rate limit. `false` disables it (e.g. in tests). When omitted, a default of
+   * Rate limit per visitor: an IPv4 address or an IPv6 /64 network. `false` disables it (e.g. in tests). When omitted, a default of
    * 120 requests/minute applies, overridable via env (`RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`).
    */
   rateLimit?: false | { max: number; windowMs: number };
@@ -538,7 +538,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
   // Fastify ignores a hop count here, which would put every visitor in one rate-limit bucket.
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: "loopback, uniquelocal" });
 
-  // Per-IP rate limit (configurable; disabled when `rateLimit === false`). The plugin THROWS the
+  // Per-visitor rate limit (configurable; disabled when `rateLimit === false`). The plugin THROWS the
   // result of errorResponseBuilder, so we return an Error carrying statusCode 429 and let the
   // central error handler render the standard `{error}` shape.
   const rl = resolveRateLimit(opts.rateLimit);

@@ -15,7 +15,7 @@ localhost.
 
 ## 1. `GET /availability`
 
-Cache-only, `requirePool()` pattern, same global per-IP rate limiter as every other route
+Cache-only, `requirePool()` pattern, same global per-visitor rate limiter as every other route
 (`RATE_LIMIT_MAX`/`RATE_LIMIT_WINDOW_MS`, default 120 req/min).
 
 ### 1.1 Query params
