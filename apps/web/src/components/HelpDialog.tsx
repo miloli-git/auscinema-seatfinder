@@ -17,7 +17,7 @@ function Scoring() {
       <dt>How it is worked out</dt>
       <dd>
         How far back, times how close to the middle. About two thirds back is best. A good row cannot rescue a
-        seat by the wall. Front section seats get 45 at most.
+        seat by the wall. The sliders in Search another cinema change this. Front section seats get 45 at most.
       </dd>
       <dt>Best pick</dt>
       <dd>
@@ -37,7 +37,7 @@ function Scoring() {
       <dt>Hoyts is approximate</dt>
       <dd>It gives the order of its seats, not their positions.</dd>
       <dt>Still being adjusted</dt>
-      <dd>Scores and rankings will change as we tune them.</dd>
+      <dd>Scores will change as we tune them.</dd>
     </dl>
   );
 }

@@ -264,12 +264,12 @@ async function refreshTwice(chain: Chain, first: Record<string, string> = {}, se
 // Seats counted in the raw seat maps. total = free + sold + not for sale; companion, special and
 // gaps are outside capacity.
 //   event   getseating.imax-frontsection: 152 Available, 27 Booked
-//   hoyts   seats.broadw-456373: 29 recliners + 1 wheelchair free, 2 sold
+//   hoyts   seats.broadw-456373: 29 recliners free, 2 sold (1 free wheelchair space left out)
 //   reading seats.belmont-190163: 105 Empty, 4 Sold, 2 Broken
 //   village seats.standard: 54 free, 3 sold, 6 held (6 carer and 6 wheelchair seats left out)
 const COUNTS: Record<Chain, { free: number; total: number; pct: number }> = {
   event: { free: 152, total: 179, pct: 15 },
-  hoyts: { free: 30, total: 32, pct: 6 },
+  hoyts: { free: 29, total: 31, pct: 6 },
   reading: { free: 105, total: 111, pct: 5 },
   village: { free: 54, total: 63, pct: 14 },
 };
@@ -326,7 +326,7 @@ describe("#122 sold/held comes from the seat map", () => {
   });
 
   test("a refresh of cached rows moves the figure to the newest seat map", { skip: dbSkip }, async () => {
-    // First seats.midcin-58337: 48 + 10 + 3 free, 1 unavailable = 1 of 62. Then broadw: 2 of 32.
+    // First seats.midcin-58337: 48 + 10 free, 1 unavailable = 1 of 59. Then broadw: 2 of 31.
     await addWatch("hoyts");
     await refreshTwice("hoyts", { "/ticket/seats/": "seats.midcin-58337.json" });
     assert.equal((await availabilityOn("hoyts")).soldHeldPct, 6);

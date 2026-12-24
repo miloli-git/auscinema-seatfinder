@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { computeFitTier } from "../../../../packages/core/src/fit-tier.ts";
-import { scorePosition } from "../../../../packages/core/src/scoring.ts";
+import { scorePosition, type SeatPreference } from "../../../../packages/core/src/scoring.ts";
 import { seatQuality } from "../format";
 import { HelpDialog } from "./HelpDialog";
 
@@ -12,8 +12,8 @@ beforeAll(() => {
 });
 
 const ROOM = { minRow: 0, maxRow: 100, minCol: 0, maxCol: 40 };
-const score = (row: number, col: number, areaKind?: string): number =>
-  scorePosition({ row, col, ...(areaKind ? { areaKind } : {}) }, ROOM, ROOM);
+const score = (row: number, col: number, areaKind?: string, pref?: SeatPreference): number =>
+  scorePosition({ row, col, ...(areaKind ? { areaKind } : {}) }, ROOM, ROOM, pref);
 
 describe("what the help says about scores is true of the scorer", () => {
   it("quotes the thresholds the page uses", () => {
@@ -39,6 +39,13 @@ describe("what the help says about scores is true of the scorer", () => {
 
   it("a good row does not rescue a seat by the wall", () => {
     expect(score(65, 0)).toBeLessThan(40);
+  });
+
+  it("the search sliders change both rules", () => {
+    render(<HelpDialog onClose={() => {}} />);
+    expect(screen.getByRole("dialog")).toHaveTextContent("The sliders in Search another cinema change this");
+    expect(score(20, 20, undefined, { targetDepth: 0.2 })).toBe(100);
+    expect(score(65, 0, undefined, { centralityWeight: 0, depthWeight: 1 })).toBe(100);
   });
 
   it("a group is scored by its worst seat, and split has no score to show", () => {

@@ -94,7 +94,8 @@ GET ticketing-au-live/api/v1/ticket/seats/{cinemaId}/{sessionId}/
   `{ areas:[{id,code,name}], rows:[ { name:rowLabel, seats:[ Slot ] } ] }`.
 - `Slot` is one of: a **seat** `{areaId,name,number,rowNumber,id,typeId,sold?,unavailable?}`,
   a **gap** `{typeId:"gap"}`, or a **group** `{group:[seat,seat],typeId}` (paired daybeds/lounges).
-  `sold`/`unavailable` appear **only when true**; an absent flag = available.
+  `sold`/`unavailable` appear **only when true**; an absent flag = available, except that a free
+  `wheelchair` ⇒ `special` and a free `companion` or `carer` ⇒ `companion`, so neither is offered as a pick.
 - `typeId` seen: `daybed`, `recliner`, `lounge`, `wheelchair`, `standard`, `gap`.
   `areas[].name`: `Daybed`, `Recliner`, `Standard`, `Lounge`, `Platinum`/`LUX`...
 - A fully sold-out session returns `410 "Session sold out."` for the whole map.

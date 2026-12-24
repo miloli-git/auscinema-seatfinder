@@ -1225,8 +1225,8 @@ input[type="checkbox"] {
 .rareseats__row {
   list-style: none;
   /* Room for the focus ring, which the scrolling box would cut off. */
-  margin: 0 -3px;
-  padding: 3px;
+  margin: 0 -4px;
+  padding: 4px;
   display: flex;
   gap: var(--sp-2);
   overflow-x: auto;

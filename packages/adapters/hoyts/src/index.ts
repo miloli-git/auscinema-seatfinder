@@ -313,7 +313,8 @@ function mapTypeStatus(typeId: string, seat: Json): SeatStatus {
   if (typeId === "gap") return "spacer";
   if (seat.sold === true) return "sold";
   if (seat.unavailable === true) return "unavailable";
-  if (typeId === "companion") return "companion";
+  if (typeId.includes("companion") || typeId.includes("carer")) return "companion";
+  if (typeId.includes("wheelchair")) return "special"; // "available" would let it become a best pick
   return "available";
 }
 
