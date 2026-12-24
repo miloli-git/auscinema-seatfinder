@@ -9,13 +9,15 @@ Event, Hoyts, Reading and Village in Australia, then sends you to the cinema's o
 [Case study](https://miloli-git.github.io/auscinema-seatfinder/case-study.html) ·
 [Design journey](design/journey/README.md)
 
-![A seat map from the live site, with every free seat shaded from poor to best and the five best picks outlined](docs/images/seat-map.png)
+![One film on one day: the best time at each cinema on the left, and on the right the chosen session's seat map, with every free seat shaded from poor to best and the best two together outlined](docs/images/seat-map.png)
 
 - On the live site, the film search covers seven Sydney cinemas from Event, Hoyts and Reading. Village
-  is available only through the search of a single cinema.
+  is available only through "Search another cinema", which asks a cinema directly.
 - Every free seat gets a score from 0 to 100, based on how central it is and how far back.
   [How scoring works](docs/scoring.md).
-- Pick a film and compare sessions by best seats, best screen, soonest, or most of your group together.
+- Pick a film and a day. Each cinema shows its best time for your party first. Sort by best seats, best
+  screen, soonest, or most of your group together, and give each day its own headcount if you need to.
+- Pick a time to see its seats, with the best one outlined, or the best block for your party.
 - Search results come from a cache and say how old they are. The seat map is read live from the cinema
   before you book.
 

@@ -115,6 +115,28 @@ describe("one film, one day, one row per cinema", () => {
     expect(screen.getByRole("button", { name: "10:00 PM, No good seat" })).toBeInTheDocument();
   });
 
+  it("says who a score is for when the party does not all sit together", async () => {
+    const part: Partial<Option> = { fitTier: "nearby", togetherCount: 2, bestBlockScore: 92 };
+    serve({
+      event: (party) =>
+        party < 3
+          ? [option("event", "George", THU, "19:00", { togetherCount: party })]
+          : [
+              option("event", "George", THU, "19:00", part),
+              option("event", "George", THU, "20:00", part),
+              option("event", "George", THU, "21:00", { togetherCount: party, bestBlockScore: 80 }),
+            ],
+    });
+    await openFilm();
+    const up = screen.getByRole("button", { name: "Increase Party headcount" });
+    fireEvent.click(up);
+    fireEvent.click(up);
+    expect(await screen.findByText("All 3 together", undefined, SETTLE)).toBeInTheDocument();
+    expect(shownSessions()[0]).toBe(`George-${THU}-21:00`);
+    expect(screen.getAllByText("92 for 2 of 3")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "7:00 PM, score 92, 2 together, not all 3" })).toBeInTheDocument();
+  });
+
   it("follows the chosen sort", async () => {
     serve({
       event: [option("event", "George", THU, "19:00", { bestBlockScore: 80 })],

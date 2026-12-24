@@ -1,5 +1,4 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import * as together from "./fixtures/together.fixture";
 import { availabilityResponse, CINEMA, DAY, MOVIE, optionsResponse } from "./fixtures/movies.fixture";
 import { installRoutes } from "./fixtures/routes";
 
@@ -85,6 +84,7 @@ for (const width of [360, 390]) {
       await expect(seat).toHaveCSS("height", "22px");
       await expectFits(page);
       await expectTappable(page);
+      await page.getByRole("button", { name: "Close" }).click();
 
       await page.getByRole("button", { name: "Plan group" }).click();
       await page.getByRole("button", { name: "More", exact: true }).click();
@@ -94,29 +94,10 @@ for (const width of [360, 390]) {
       await expectTappable(page);
     });
 
-    test("Seats together fits, with targets of 44px", async ({ page, baseURL }) => {
-      await installRoutes(page, baseURL!);
-      await page.route("**/catalog*", (route) => route.fulfill({ json: together.catalogResponse() }));
-      await page.route("**/together*", (route) => route.fulfill({ json: together.togetherResponse(74) }));
-      await page.route("**/seatmap*", (route) => route.fulfill({ json: together.seatmapResponse() }));
-      await page.goto("/");
-      await page.getByRole("tab", { name: "Seats together" }).click();
-      await expectFits(page);
-      await expectTappable(page);
-
-      await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: "Supergirl" });
-      await page.getByRole("button", { name: "Scan" }).click();
-      await page.locator("td button").first().click();
-      await page.locator("[data-session-row]").first().click();
-      await expect(page.locator(".stickybook")).toBeVisible();
-      await expectFits(page);
-      await expectTappable(page);
-    });
-
-    test("Best seat fits, with targets of 44px", async ({ page, baseURL }) => {
+    test("Search another cinema fits, with targets of 44px", async ({ page, baseURL }) => {
       await installRoutes(page, baseURL!);
       await page.goto("/");
-      await page.getByRole("tab", { name: "Best seat" }).click();
+      await page.getByRole("button", { name: "Search another cinema" }).click();
       await page.getByRole("textbox", { name: "Date" }).fill(DAY);
       await page.getByRole("checkbox", { name: CINEMA.name }).check();
       await expectFits(page);

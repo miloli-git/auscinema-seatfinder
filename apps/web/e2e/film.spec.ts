@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { catalogResponse, CINEMA, DAY, MOVIE, optionsResponse } from "./fixtures/movies.fixture";
+import { catalogResponse, CINEMA, DAY, MOVIE, optionsResponse, seatmapResponse } from "./fixtures/movies.fixture";
 import { installRoutes } from "./fixtures/routes";
 
 const CINEMAS = ["Alpha", "Beta", "Gamma"];
@@ -104,6 +104,134 @@ test("360px: the focus ring shows whole on every day and time", async ({ page, b
   expect(checked).toBe(targets);
 });
 
+for (const how of ["Close", "Escape"] as const) {
+  test(`390x844: the seat map covers the screen, and ${how} goes back to the same row`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installBusyDay(page, baseURL!);
+    await openFilm(page);
+    const time = page.locator('[data-session="Alpha-19"]');
+    await time.scrollIntoViewIfNeeded();
+    const before = { scroll: await page.evaluate(() => window.scrollY), box: await time.boundingBox() };
+    expect(before.scroll).toBeGreaterThan(0);
+    await time.click();
+
+    const sheet = page.getByRole("dialog");
+    expect(await sheet.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+    expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement!.closest(".cinemarow"))).toBeNull();
+    }
+
+    if (how === "Escape") await page.keyboard.press("Escape");
+    else await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(time).toBeFocused();
+    expect({ scroll: await page.evaluate(() => window.scrollY), box: await time.boundingBox() }).toEqual(before);
+  });
+}
+
+test("360px: a whole wide room fits, and a wider one scrolls inside the map, centred on the pick", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await installBusyDay(page, baseURL!);
+  let seatsPerRow = 32;
+  await page.route("**/seatmap*", (route) => route.fulfill({ json: seatmapResponse("s", seatsPerRow) }));
+  await openFilm(page);
+  const open = async () => {
+    await page.locator("[data-session]").first().click();
+    await expect(page.locator("[data-best]")).toHaveCount(1);
+    return page.locator(".mapscroll").evaluate((box) => {
+      const best = box.querySelector("[data-best]")!.getBoundingClientRect();
+      const view = box.getBoundingClientRect();
+      return {
+        hidden: box.scrollWidth - box.clientWidth,
+        seat: best.width,
+        offCentre: Math.abs(best.left + best.width / 2 - (view.left + view.width / 2)),
+        page: document.documentElement.scrollWidth,
+      };
+    });
+  };
+  const fits = await open();
+  expect(fits.hidden).toBe(0);
+  expect(fits.seat).toBeGreaterThanOrEqual(7);
+  await page.keyboard.press("Escape");
+
+  seatsPerRow = 60;
+  const wide = await open();
+  expect(wide.hidden).toBeGreaterThan(100);
+  expect(wide.seat).toBeCloseTo(7, 1);
+  expect(wide.offCentre).toBeLessThan(8);
+  expect(wide.page).toBe(360);
+});
+
+test("one best seat is outlined for one person, and one block for a group", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installRoutes(page, baseURL!);
+  await page.goto("/");
+  await page.getByRole("button", { name: new RegExp(MOVIE.name) }).click();
+  await page.locator("[data-session]").first().click();
+  const picked = () =>
+    page.locator("[data-best], .seat--hi").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.seatId));
+  await expect.poll(picked).toEqual(["E5"]);
+  await page.getByRole("button", { name: "Plan group" }).click();
+  await expect.poll(picked).toEqual(["E5", "E6"]);
+  await page.getByRole("button", { name: /^Increase/ }).click();
+  await page.getByRole("button", { name: /^Increase/ }).click();
+  await expect.poll(picked).toEqual(["E4", "E5", "E6", "E7"]);
+});
+
+test("raising the minimum score asks the cache again and updates the list", async ({ page, baseURL }) => {
+  await installRoutes(page, baseURL!);
+  const asked: string[] = [];
+  await page.route("**/options?*", (route) => {
+    const minScore = Number(new URL(route.request().url()).searchParams.get("minScore"));
+    asked.push(String(minScore));
+    const base = optionsResponse(1, minScore);
+    const options = base.options.map((o) =>
+      o.bestBlockScore >= minScore ? o : { ...o, bestBlockScore: null, bestBlockSize: null, fitTier: "split", togetherCount: 0 },
+    );
+    return route.fulfill({ json: { ...base, options } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: new RegExp(MOVIE.name) }).click();
+  await expect(page.getByRole("button", { name: "2:00 PM, score 81" })).toBeVisible();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("slider", { name: "Min score" }).fill("90");
+  await expect(page.getByRole("button", { name: "2:00 PM, No good seat" })).toBeVisible();
+  expect([...new Set(asked)]).toEqual(["74", "90"]);
+});
+
+test("desktop: choosing and changing a time never moves the page or the list", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await installBusyDay(page, baseURL!);
+  await openFilm(page);
+  const last = page.locator('[data-session="Alpha-21"]');
+  await last.scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 2000);
+  await page.waitForTimeout(300);
+  const where = () =>
+    page.evaluate(() => ({
+      scroll: window.scrollY,
+      height: document.documentElement.scrollHeight,
+      times: [...document.querySelectorAll("[data-session]")].map((el) => {
+        const { x, y, width } = el.getBoundingClientRect();
+        return [x, y, width];
+      }),
+    }));
+  const before = await where();
+  expect(before.scroll).toBeGreaterThan(0);
+  for (const id of ["Alpha-21", "Alpha-9", "Beta-13"]) {
+    await page.locator(`[data-session="${id}"]`).click();
+    expect(await where()).toEqual(before);
+    await expect(page.locator("[data-best]")).toHaveCount(1);
+    expect(await where()).toEqual(before);
+  }
+  await expect(page.getByRole("link", { name: /^Book on/ })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("region", { name: "Seat map" })).toHaveCount(0);
+  expect(await where()).toEqual(before);
+});
+
 test("desktop: the seat map opens beside the cinemas", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installBusyDay(page, baseURL!);
@@ -120,8 +248,11 @@ test("the film list names the cached cinemas and leads to a search that has Vill
   await page.goto("/");
   await expect(page.getByText(`Covers Event Cinemas: ${CINEMA.name}.`)).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(MOVIE.name) })).toBeVisible();
-  await page.getByRole("button", { name: "Search any other cinema" }).click();
-  await expect(page.getByRole("tab", { name: "Best seat" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.getByRole("button", { name: "Search another cinema" }).click();
+  await expect(page.getByRole("heading", { name: "Search another cinema" })).toBeFocused();
   await page.getByRole("combobox", { name: "Chain" }).selectOption({ label: "Village Cinemas" });
   await expect(page.getByRole("checkbox").first()).toBeVisible();
+  await page.getByRole("button", { name: "Films" }).click();
+  await expect(page.getByRole("button", { name: new RegExp(MOVIE.name) })).toBeVisible();
 });

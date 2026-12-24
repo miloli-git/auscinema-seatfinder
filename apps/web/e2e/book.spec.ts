@@ -1,6 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import * as together from "./fixtures/together.fixture";
-import { CINEMA, DAY, EVENING, MOVIE } from "./fixtures/movies.fixture";
+import { CINEMA, DAY, EVENING, MATINEE, MOVIE } from "./fixtures/movies.fixture";
 import { installRoutes } from "./fixtures/routes";
 
 const PHONE = { width: 390, height: 844 };
@@ -23,7 +22,7 @@ async function pickMovieOption(page: Page): Promise<void> {
 }
 
 test.describe("Movies to Book", () => {
-  test("phone 390px: Book is on screen as soon as an option is picked", async ({ page, baseURL }) => {
+  test("phone 390px: film, time and Book are three taps", async ({ page, baseURL }) => {
     await page.setViewportSize(PHONE);
     await installRoutes(page, baseURL!);
     await pickMovieOption(page);
@@ -32,7 +31,26 @@ test.describe("Movies to Book", () => {
     const book = page.getByRole("link", { name: "Book on Event Cinemas" });
     await expect(book).toHaveCount(1);
     await expect(book).toBeInViewport({ ratio: 1 });
+    const { bottom, height } = await page.locator(".sheet .stickybook").evaluate((el) => ({
+      bottom: el.getBoundingClientRect().bottom,
+      height: window.innerHeight,
+    }));
+    expect(bottom).toBe(height);
     await expectBookOpens(page, book, EVENING.bookingUrl);
+  });
+
+  test("another time never keeps the last one's Book", async ({ page, baseURL }) => {
+    await page.setViewportSize(DESKTOP);
+    await installRoutes(page, baseURL!);
+    await pickMovieOption(page);
+    const book = page.getByRole("link", { name: "Book on Event Cinemas" });
+    await expect(book).toHaveAttribute("href", EVENING.bookingUrl);
+    // The second map never arrives, so only the click can have changed the link.
+    await page.route("**/seatmap*", () => {});
+    await page.locator(`[data-session="${MATINEE.id}"]`).click();
+    await expect(page.getByRole("region", { name: "Seat map" }).getByRole("heading")).toContainText("2:00 PM");
+    await expect(page.locator(".grid")).toHaveCount(0);
+    await expectBookOpens(page, book, MATINEE.bookingUrl);
   });
 
   test("desktop 1440px: Book stays in the seat map header", async ({ page, baseURL }) => {
@@ -47,65 +65,47 @@ test.describe("Movies to Book", () => {
   });
 });
 
-async function scanTogether(page: Page, baseURL: string): Promise<void> {
-  await installRoutes(page, baseURL);
-  await page.route("**/catalog*", (route) => route.fulfill({ json: together.catalogResponse() }));
-  await page.route("**/together*", (route) => route.fulfill({ json: together.togetherResponse(74) }));
-  await page.route("**/seatmap*", (route) => route.fulfill({ json: together.seatmapResponse() }));
-
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Seats together" }).click();
-  await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: "Supergirl" });
-  await page.getByRole("button", { name: "Scan" }).click();
+/** Every focus stop a Tab reaches, until `wanted` has the focus. */
+async function tabTo(page: Page, wanted: Locator): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    if (await wanted.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error("Tab never reached the control");
 }
 
-const openCell = (page: Page, cinema: string, date: string): Promise<void> =>
-  page.locator(`td[data-cinema="${cinema}"][data-date="${date}"] button`).click();
-
-test("Seats together on a phone: Book is on screen once the block is confirmed", async ({
-  page,
-  baseURL,
-}) => {
-  await page.setViewportSize(PHONE);
-  await scanTogether(page, baseURL!);
-  await openCell(page, "A", "2099-06-27");
-  await expect(page.locator(".stickybook")).toHaveCount(0);
-  await page.locator("[data-session-row]").click();
-
-  const book = page.locator(".stickybook").getByRole("link", { name: "Book on Event Cinemas" });
-  await expect(book).toBeInViewport({ ratio: 1 });
-  await expect(page.locator(".stickybook .lbl")).toHaveText("Sat 27 Jun · 7:30 PM IMAX Sydney");
-  await expectBookOpens(page, book, "https://chain.example.test/book/A-27-imax");
-});
-
-for (const [name, size, scope] of [
-  ["phone 390px", PHONE, ".stickybook"],
-  ["desktop 1440px", DESKTOP, ".drillin__confirm-head"],
+for (const [name, size] of [
+  ["phone 390px", PHONE],
+  ["desktop 1440px", DESKTOP],
 ] as const) {
-  test(`Seats together, ${name}: another cell never keeps the last cell's Book`, async ({
-    page,
-    baseURL,
-  }) => {
+  test(`${name}: keyboard only, from the film to Book and back to the same time`, async ({ page, baseURL }) => {
     await page.setViewportSize(size);
-    await scanTogether(page, baseURL!);
-    const book = page.locator(scope).getByRole("link", { name: /^Book on/ });
-    const anyBook = page.locator('a[href^="https://chain.example.test/"]');
+    await installRoutes(page, baseURL!);
+    await page.goto("/");
+    const film = page.getByRole("button", { name: new RegExp(MOVIE.name) });
+    await expect(film).toBeVisible();
+    await tabTo(page, film);
+    await page.keyboard.press("Enter");
 
-    await openCell(page, "A", "2099-06-27");
-    await page.locator("[data-session-row]").click();
-    await expect(book).toHaveAttribute("href", /A-27-imax$/);
+    const time = page.locator(`[data-session="${EVENING.id}"]`);
+    await expect(time).toBeVisible();
+    await tabTo(page, time);
+    await page.keyboard.press("Enter");
 
-    for (const [cinema, date, id, label] of [
-      ["A", "2099-06-29", "A-29-std", "Mon 29 Jun · 2:00 PM IMAX Sydney"],
-      ["B", "2099-06-28", "B-28-imax", "Sun 28 Jun · 7:00 PM Event George St"],
-    ] as const) {
-      await openCell(page, cinema, date);
-      await expect(page.getByRole("dialog")).toContainText(date);
-      await expect(anyBook).toHaveCount(0);
-      await page.locator("[data-session-row]").click();
-      await expect(page.locator(".stickybook .lbl")).toHaveText(label);
-      await expectBookOpens(page, book, `https://chain.example.test/book/${id}`);
-    }
+    const panel = page.getByRole("region", { name: "Seat map" });
+    await expect(panel.getByRole("heading")).toBeFocused();
+    await expect(panel.getByRole("status")).toHaveText(/^Best seat/);
+    const book = page.getByRole("link", { name: "Book on Event Cinemas" });
+    await tabTo(page, book);
+    const popup = page.waitForEvent("popup");
+    await page.keyboard.press("Enter");
+    await expect(await popup).toHaveURL(EVENING.bookingUrl);
+
+    const close = panel.getByRole("button", { name: "Close" });
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(panel).toHaveCount(0);
+    await expect(time).toBeFocused();
   });
 }
 
@@ -113,11 +113,11 @@ for (const [name, size, bar] of [
   ["phone 390px: the bottom bar", PHONE, ".stickybook"],
   ["desktop 1440px: the header", DESKTOP, ".hero__head"],
 ] as const) {
-  test(`Best seat, ${name} books the top session`, async ({ page, baseURL }) => {
+  test(`Search another cinema, ${name} books the top session`, async ({ page, baseURL }) => {
     await page.setViewportSize(size);
     await installRoutes(page, baseURL!);
     await page.goto("/");
-    await page.getByRole("tab", { name: "Best seat" }).click();
+    await page.getByRole("button", { name: "Search another cinema" }).click();
     await page.getByRole("textbox", { name: "Date" }).fill(DAY);
     await page.getByRole("checkbox", { name: CINEMA.name }).check();
     await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: MOVIE.name });

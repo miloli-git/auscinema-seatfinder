@@ -17,7 +17,7 @@ interface Props {
   onSearchLive: () => void;
 }
 
-/** The Movies tab: the film list, then one film. */
+/** The film list, then one film. */
 export function MovieFirstView({ onSearchLive }: Props) {
   const [state, setState] = useState<CatalogState>({ status: "loading" });
   const [film, setFilm] = useState<TitleGroup | null>(null);

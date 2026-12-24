@@ -1,11 +1,13 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { AreaKind, ScoredSeatMap, Seat } from "../types";
-import { seatQuality, BEST_PICK_MIN_SCORE } from "../format";
+import { seatQuality } from "../format";
+import { bestSeats } from "../seatPick";
 
 interface Props {
   map: ScoredSeatMap;
+  /** How many of the best single seats to outline. */
   topN: number;
-  /** Seat ids to mark as the "together" adjacency block (L3.4 / #36). */
+  /** Seat ids to outline as one block for a party. */
   highlightSeatIds?: string[];
 }
 
@@ -24,6 +26,12 @@ function widthClass(kind: AreaKind | undefined): "standard" | "recliner" | "dayb
   return "standard";
 }
 
+type WidthClass = ReturnType<typeof widthClass>;
+
+// Widths and gap in standard seats. Keep in step with .seat and .seats in styles.css.
+const SEAT_WIDTH: Record<WidthClass, number> = { standard: 1, recliner: 1.4, daybed: 2.3 };
+const SEAT_GAP = 0.18;
+
 export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
   const highlightIds = useMemo(() => new Set(highlightSeatIds ?? []), [highlightSeatIds]);
 
@@ -33,16 +41,22 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
     return m;
   }, [map.scored]);
 
-  // #91: best-pick outlines are top-N AND score-floored - a near-sellout with no seat scoring
-  // >=58 ("good") correctly renders zero outlines, rather than crowning whatever's left, however
-  // low it scores (e.g. #90's capped front-section seats).
-  const topIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const s of map.scored.slice(0, topN)) {
-      if (s.score >= BEST_PICK_MIN_SCORE) ids.add(s.seat.id);
+  const topIds = useMemo(() => new Set(bestSeats(map.scored, topN).map((s) => s.seat.id)), [map.scored, topN]);
+
+  // A room too wide for the screen scrolls sideways, so open it on the pick rather than the left wall.
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    if (!box || box.scrollWidth <= box.clientWidth) return;
+    const picks = [...box.querySelectorAll(".seat--hi, [data-best]")].map((el) => el.getBoundingClientRect());
+    const view = box.getBoundingClientRect();
+    if (picks.length === 0) {
+      box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+      return;
     }
-    return ids;
-  }, [map.scored, topN]);
+    const centre = (Math.min(...picks.map((r) => r.left)) + Math.max(...picks.map((r) => r.right))) / 2;
+    box.scrollLeft += centre - (view.left + view.width / 2);
+  }, [map, topIds, highlightIds]);
 
   const bounds = useMemo(() => {
     let minRow = Infinity;
@@ -77,6 +91,13 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
   const areaName = (areaId: string) => map.areas.find((a) => a.id === areaId)?.name ?? "";
   const areaKind = (areaId: string) => map.areas.find((a) => a.id === areaId)?.kind;
 
+  const rowWidth = (arr: (Seat | undefined)[]): number =>
+    arr.reduce(
+      (sum, s) => sum + (s && s.status !== "spacer" ? SEAT_WIDTH[widthClass(areaKind(s.areaId))] : 1),
+      SEAT_GAP * (arr.length - 1),
+    );
+  const widest = Math.max(...orderedRows.map(([, arr]) => rowWidth(arr)));
+
   const approximate = map.geometryConfidence === "approximate";
 
   return (
@@ -94,12 +115,13 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
         SCREEN
       </div>
 
-      <div className="mapscroll">
+      <div className="mapscroll" ref={scrollRef}>
         <div
           className="grid"
+          style={{ "--room": widest.toFixed(2) } as CSSProperties}
           role="img"
           aria-label={
-            "Auditorium seat map. Best available seats are outlined; colour shows seat quality from bright gold (best) to dim (poor)." +
+            "Auditorium seat map. The best available seats are outlined; colour shows seat quality from bright gold (best) to dim (poor)." +
             (approximate ? " Seat positions are approximate, inferred from listing order." : "")
           }
         >
@@ -171,9 +193,16 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
           best
         </span>
         <span className="legend">
-          <span>
-            <span className="sw sw--best" /> best pick
-          </span>
+          {topIds.size > 0 && (
+            <span>
+              <span className="sw sw--best" /> best pick
+            </span>
+          )}
+          {highlightIds.size > 0 && (
+            <span>
+              <span className="sw sw--best" /> best {highlightIds.size} together
+            </span>
+          )}
           <span>
             <span className="sw sw--sold" /> sold
           </span>

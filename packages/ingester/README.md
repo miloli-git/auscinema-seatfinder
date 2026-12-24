@@ -1,6 +1,6 @@
 # @auscinema/ingester
 
-Cache workers for the **Seats Together** feature. They read the `watches` table, reuse the four
+Cache workers for the film pages. They read the `watches` table, reuse the four
 chain adapters to list sessions and fetch + score seat maps, and upsert sessions plus their scored
 available seats into Postgres so the API can serve cross-cinema adjacency queries from cache. See
 [`../../design/seats-together-design.md`](../../design/seats-together-design.md).

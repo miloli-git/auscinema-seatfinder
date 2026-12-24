@@ -19,10 +19,9 @@ Then the site in another, at <http://localhost:5173>:
 npm run dev -w @auscinema/web
 ```
 
-The film pages and Seats Together read the Postgres cache, so they need `DATABASE_URL` set for the API and
-a filled database. Without one, the dev server fills the film pages with **sample data** and logs a
-warning in the browser console, Seats Together stays empty, and **Best seat** works because it reads the
-cinemas live. For real data everywhere, run the Compose stack from the
+The film pages read the Postgres cache, so they need `DATABASE_URL` set for the API and a filled
+database. Without one, the dev server fills the film pages with **sample data** and logs a warning in the
+browser console. **Search another cinema** still works, because it reads the cinemas live. For real data everywhere, run the Compose stack from the
 [main README](../../README.md#run-it).
 
 ## Settings

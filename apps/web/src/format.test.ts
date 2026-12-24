@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sydneyNow, isUpcoming, formatInstantSydney, relativeTimeAgo } from "./format";
+import { sydneyNow, isUpcoming, relativeTimeAgo } from "./format";
 
 describe("relativeTimeAgo (#73 deferred OPTIONAL, folded into 47c)", () => {
   const now = new Date("2026-07-21T04:00:00.000Z").getTime();
@@ -62,16 +62,5 @@ describe("isUpcoming (local-wall-time startTime vs Sydney now)", () => {
     // wrongly read as past/future on the wrong day. The substring compare keeps it correct.
     expect(isUpcoming("2026-06-25T14:00:00.000Z", { date: "2026-06-25", time: "13:00" })).toBe(true);
     expect(isUpcoming("2026-06-25T14:00:00.000Z", { date: "2026-06-25", time: "15:00" })).toBe(false);
-  });
-});
-
-describe("formatInstantSydney (true UTC instant -> Sydney clock)", () => {
-  it("01:04Z (winter) renders as 11:04 am, not 1:04 am (#44)", () => {
-    const out = formatInstantSydney("2026-06-25T01:04:17.672Z");
-    expect(out.replace(/\u202f/g, " ").toLowerCase()).toBe("11:04 am");
-  });
-
-  it("invalid input falls back to the raw string", () => {
-    expect(formatInstantSydney("not-a-date")).toBe("not-a-date");
   });
 });

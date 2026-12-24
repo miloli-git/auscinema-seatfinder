@@ -153,9 +153,9 @@ existing `(~)` lower-confidence affordance per the wireframe; the API does not d
 
 | Lens | Sort owner | Rule |
 |---|---|---|
-| Best seats | **client** | `options` array is NOT pre-sorted for this lens; client sorts by `bestBlockScore` desc (nulls last, i.e. `split` rows sink) |
-| Best screen | **client** | sort by `formatRank` desc, then `bestBlockScore` desc |
-| Soonest good | **client** | filter to `bestBlockScore !== null` (a qualifying block exists), sort by `startsAt` asc; if zero rows qualify, client falls back to full list sorted by `startsAt` asc and shows the "no great seats" honest state, per Slice 3 §"honest states" |
+| Best seats | **client** | `options` array is NOT pre-sorted for this lens; client puts sessions that seat the whole party together first, then a smaller block, then none, each by `bestBlockScore` desc |
+| Best screen | **client** | sort by `formatRank` desc, then as Best seats |
+| Soonest | **client** | sort by `startsAt` asc, whether or not a session has good seats |
 | Most together | **server** | `options` array's DEFAULT order (as returned) is the "most together" ranking from §1.5, since it needs the tier computed server-side anyway and is the natural default for group mode |
 
 Rationale: only "most together" needs a ranking that can't be derived from fields the client already

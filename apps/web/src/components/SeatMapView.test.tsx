@@ -89,6 +89,13 @@ describe("SeatMapView best-pick score floor (#91)", () => {
     );
     expect(outlined).toEqual(["A1"]);
   });
+
+  it("outlines the highest score, not the first seat it was given", () => {
+    const m = map();
+    const { container } = render(<SeatMapView map={{ ...m, scored: [...m.scored].reverse() }} topN={1} />);
+    const outlined = [...container.querySelectorAll("[data-best]")].map((el) => el.getAttribute("data-seat-id"));
+    expect(outlined).toEqual(["A1"]);
+  });
 });
 
 describe("SeatMapView highlightSeatIds (L3.4 / #36)", () => {

@@ -24,72 +24,52 @@ function option(overrides: Partial<Option>): Option {
   };
 }
 
-describe("applyLens: together", () => {
-  it("preserves server order exactly, untouched — not even a shallow re-sort", () => {
+const ids = (options: Option[]): string[] => options.map((o) => o.sessionId);
+
+describe("applyLens", () => {
+  it("together: keeps the order the sessions arrive in", () => {
     const options = [
       option({ sessionId: "c", bestBlockScore: 50 }),
       option({ sessionId: "a", bestBlockScore: 90 }),
       option({ sessionId: "b", bestBlockScore: null }),
     ];
-    const result = applyLens(options, "together");
-    expect(result.options).toBe(options); // same reference — no copy
-    expect(result.options.map((o) => o.sessionId)).toEqual(["c", "a", "b"]);
-    expect(result.noQualifying).toBe(false);
-  });
-});
-
-describe("applyLens: seats", () => {
-  it("sorts by bestBlockScore desc, nulls (split rows) last", () => {
-    const options = [
-      option({ sessionId: "low", bestBlockScore: 60 }),
-      option({ sessionId: "null", bestBlockScore: null }),
-      option({ sessionId: "high", bestBlockScore: 95 }),
-      option({ sessionId: "mid", bestBlockScore: 78 }),
-    ];
-    const result = applyLens(options, "seats");
-    expect(result.options.map((o) => o.sessionId)).toEqual(["high", "mid", "low", "null"]);
-  });
-});
-
-describe("applyLens: screen", () => {
-  it("sorts by formatRank desc, then bestBlockScore desc", () => {
-    const options = [
-      option({ sessionId: "standard-good", formatRank: 0, bestBlockScore: 99 }),
-      option({ sessionId: "imax-low", formatRank: 2, bestBlockScore: 40 }),
-      option({ sessionId: "imax-high", formatRank: 2, bestBlockScore: 90 }),
-      option({ sessionId: "vmax", formatRank: 1, bestBlockScore: 70 }),
-    ];
-    const result = applyLens(options, "screen");
-    expect(result.options.map((o) => o.sessionId)).toEqual([
-      "imax-high",
-      "imax-low",
-      "vmax",
-      "standard-good",
-    ]);
-  });
-});
-
-describe("applyLens: soonest", () => {
-  it("47c fix #9: is a PURE re-rank, never a filter — qualifying rows sort first (soonest), non-qualifying rows follow (also soonest), all present", () => {
-    const options = [
-      option({ sessionId: "late-q", bestBlockScore: 80, startsAt: "2026-07-22T20:00:00.000Z" }),
-      option({ sessionId: "early-noq", bestBlockScore: null, startsAt: "2026-07-21T10:00:00.000Z" }),
-      option({ sessionId: "early-q", bestBlockScore: 75, startsAt: "2026-07-21T19:00:00.000Z" }),
-      option({ sessionId: "late-noq", bestBlockScore: null, startsAt: "2026-07-23T10:00:00.000Z" }),
-    ];
-    const result = applyLens(options, "soonest");
-    // qualifying (soonest first), then non-qualifying (soonest first) — nothing dropped.
-    expect(result.options.map((o) => o.sessionId)).toEqual(["early-q", "late-q", "early-noq", "late-noq"]);
-    expect(result.noQualifying).toBe(false);
+    expect(ids(applyLens(options, "together"))).toEqual(["c", "a", "b"]);
   });
 
-  it("falls back to the full list sorted by startsAt asc, flagging noQualifying, when zero rows qualify", () => {
+  for (const party of [4, 6]) {
+    it(`seats: party of ${party}, everyone together comes before a higher score for part of them`, () => {
+      const together = { fitTier: "together", togetherCount: party, effectiveParty: party } as const;
+      const nearby = { fitTier: "nearby", togetherCount: 2, effectiveParty: party } as const;
+      const options = [
+        option({ sessionId: "none", effectiveParty: party }),
+        option({ sessionId: "part-96", bestBlockScore: 96, ...nearby }),
+        option({ sessionId: "all-80", bestBlockScore: 80, ...together }),
+        option({ sessionId: "part-85", bestBlockScore: 85, ...nearby, togetherCount: party - 1 }),
+        option({ sessionId: "all-95", bestBlockScore: 95, ...together }),
+      ];
+      expect(ids(applyLens(options, "seats"))).toEqual(["all-95", "all-80", "part-96", "part-85", "none"]);
+      expect(ids(options)[0]).toBe("none");
+    });
+  }
+
+  it("screen: the best format first, then the same order as seats", () => {
+    const together = { fitTier: "together" } as const;
     const options = [
-      option({ sessionId: "b", bestBlockScore: null, startsAt: "2026-07-22T10:00:00.000Z" }),
-      option({ sessionId: "a", bestBlockScore: null, startsAt: "2026-07-21T10:00:00.000Z" }),
+      option({ sessionId: "standard", formatRank: 0, bestBlockScore: 99, ...together }),
+      option({ sessionId: "imax-part", formatRank: 2, bestBlockScore: 95, fitTier: "nearby" }),
+      option({ sessionId: "imax-all", formatRank: 2, bestBlockScore: 90, ...together }),
+      option({ sessionId: "vmax", formatRank: 1, bestBlockScore: 70, ...together }),
     ];
-    const result = applyLens(options, "soonest");
-    expect(result.options.map((o) => o.sessionId)).toEqual(["a", "b"]);
-    expect(result.noQualifying).toBe(true);
+    expect(ids(applyLens(options, "screen"))).toEqual(["imax-all", "imax-part", "vmax", "standard"]);
+  });
+
+  it("soonest: by the clock alone, whether or not a session has good seats", () => {
+    const options = [
+      option({ sessionId: "unknown", startsAt: "", bestBlockScore: 99 }),
+      option({ sessionId: "late", bestBlockScore: 80, startsAt: "2026-07-21T20:00:00.000Z" }),
+      option({ sessionId: "early-none", bestBlockScore: null, startsAt: "2026-07-21T10:00:00.000Z" }),
+      option({ sessionId: "middle", bestBlockScore: 75, startsAt: "2026-07-21T19:00:00.000Z" }),
+    ];
+    expect(ids(applyLens(options, "soonest"))).toEqual(["early-none", "middle", "late", "unknown"]);
   });
 });

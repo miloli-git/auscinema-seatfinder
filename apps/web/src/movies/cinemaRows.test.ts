@@ -11,6 +11,7 @@ const session = (cinemaId: string, time: string, score: number | null, over: Par
     date: "2026-12-25",
     formatRank: 0,
     bestBlockScore: score,
+    fitTier: score === null ? "split" : "together",
     ...over,
   }) as Option;
 
@@ -29,8 +30,21 @@ describe("cinemaRows", () => {
     expect(leads("together")).toEqual(["A-21:00", "B-09:00"]);
     expect(leads("seats")).toEqual(["B-20:00", "A-10:00"]);
     expect(leads("screen")).toEqual(["B-09:00", "A-10:00"]);
-    expect(leads("soonest")).toEqual(["B-09:00", "A-10:00"]);
+    expect(leads("soonest")).toEqual(["A-08:00", "B-09:00"]);
   });
+
+  for (const party of [4, 6]) {
+    it(`party of ${party}: a session for everyone leads its row, and its row leads the day`, () => {
+      const part = { fitTier: "nearby", togetherCount: 2, effectiveParty: party } as const;
+      const day = [
+        session("Partial", "11:00", 97, part),
+        session("Mixed", "11:20", 96, part),
+        session("Mixed", "15:00", 95),
+        session("Full", "12:00", 90),
+      ];
+      expect(cinemaRows(day, "seats").map((r) => r.lead.sessionId)).toEqual(["Mixed-15:00", "Full-12:00", "Partial-11:00"]);
+    });
+  }
 
   it("keeps every session, the others by time", () => {
     for (const lens of ["together", "seats", "screen", "soonest"] as const) {

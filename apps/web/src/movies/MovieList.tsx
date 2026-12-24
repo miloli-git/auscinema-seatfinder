@@ -3,7 +3,7 @@ import { chainLabel } from "../format";
 import { groupTitles, matchesSearch, type TitleGroup } from "./grouping";
 import { blockTextColor, blockTokenFor } from "./palette";
 import { displayMovieTitle } from "./present";
-import { groupSessionCount, sortGroups, type SortMode } from "./sort";
+import { sortGroups, type SortMode } from "./sort";
 import type { CatalogCinema, CatalogTitle } from "./types";
 
 interface Props {
@@ -78,7 +78,7 @@ export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
       <p className="movielist__coverage">
         {cinemas.length > 0 && <>Covers {coverageText(cinemas)}. </>}
         <button type="button" className="linkbtn" onClick={onSearchLive}>
-          Search any other cinema
+          Search another cinema
         </button>
       </p>
 
@@ -103,7 +103,7 @@ export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
         </div>
       )}
 
-      {titles.length === 0 && <div className="empty">No cached titles yet.</div>}
+      {titles.length === 0 && <div className="empty">No films loaded yet. You can still search another cinema.</div>}
 
       {titles.length > 0 && visible.length === 0 && (
         <div className="empty">No titles match &ldquo;{query}&rdquo;.</div>
@@ -120,7 +120,6 @@ export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
               `postercard__caption postercard__caption--${modifier}` +
               (textColor === "ink" ? " postercard__caption--ink" : "");
 
-            const sessions = groupSessionCount(group);
             const chains = [...new Set(group.entries.map((e) => chainLabel(e.chain)))];
 
             return (
@@ -131,9 +130,7 @@ export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
                     <span className="postercard__title">
                       {displayMovieTitle(group.displayTitle, group.entries[0]!.chain)}
                     </span>
-                    <span className="postercard__meta">
-                      {chains.join(", ")} · {sessions} session{sessions === 1 ? "" : "s"}
-                    </span>
+                    <span className="postercard__meta">{chains.join(", ")}</span>
                   </span>
                 </button>
               </li>
