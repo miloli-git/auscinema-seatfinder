@@ -5,6 +5,40 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-24
+
+**The seat map now names its film, and what you choose stays with you from page to page.** Type a cinema's
+name in the film search, such as "imax", to see what is on there.
+
+### Added
+- The seat map shows the film's name at the top and beside Book, in Search another cinema too.
+- Type at least three letters of a covered cinema's name in the film search, and one tap opens what is on
+  there.
+- "Search another cinema" is on the film page too. It starts with that film, your party and the day.
+- Search another cinema has a party size, and the seat map there marks the best seats together. Its
+  sessions are still ranked by their best single seat.
+- If the seat map is worse than the list said, it gives the list's score and its age, and says seats have
+  likely sold since.
+- The page for a Hoyts cinema says its seat positions are approximate.
+
+### Changed
+- A party you change in Search another cinema goes back to the film with you. In Plan group it changes the
+  count for that day only.
+- Changing the cinema and back keeps the day you chose. A sort you chose stays when you open another film.
+- A cinema's page says when most of its sessions were checked, then the oldest check, so one old check no
+  longer makes the whole list look old.
+
+### Fixed
+- A film card names only the chains with a session still to come. A film whose sessions have all started
+  leaves the list.
+- Going forward after choosing another cinema on the film list no longer jumps back a step or returns to
+  the old cinema.
+- On very narrow phones, "Not listed?" no longer overlaps "Search another cinema".
+
+### Good to know
+- For self-hosters: there is no database, environment or proxy change. The film card fix is in the API, so
+  update it with the web app.
+
 ## [2.2.0] - 2026-12-24
 
 **Choose a cinema and your party on the first page, and see what is on there and which sessions still
@@ -202,7 +236,8 @@ The Odyssey at IMAX Sydney, where the page and a separate command-line tool gave
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.0...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.1...main
+[2.2.1]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.1.0...v2.0.0
