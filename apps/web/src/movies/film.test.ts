@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Chain } from "../types";
 import type { AvailabilityQuery, OptionsQuery } from "./api";
 import { composeHeaderSummary } from "./availabilityPresent";
-import { buildFilm, fetchFilm, type FetchFilmDeps, type FilmQuery } from "./film";
+import { buildFilm, cinemaStanding, fetchFilm, onlyCinema, type FetchFilmDeps, type FilmQuery } from "./film";
 import type { AvailabilityDate, AvailabilityResponse, Option, OptionsResponse } from "./types";
 
 // The clock is always passed in, so these dates never age.
@@ -216,6 +216,64 @@ describe("the day summary", () => {
     expect(both.availability.dates[1]).toMatchObject({ state: "sold-held-now", soldHeldPct: null });
     const mixed = await load(backend({ event, hoyts }, { event: sold, hoyts: [day(TOMORROW, { state: "no-qualifying-block" })] }));
     expect(stateOn(mixed, TOMORROW)).toBe("no-qualifying-block");
+  });
+});
+
+describe("one cinema", () => {
+  const BIG = { chain: "event" as const, cinemaId: "96" };
+  const big: Partial<Option> = { cinemaId: "96", cinemaName: "IMAX Sydney", sessionId: "big" };
+  const at = async (deps: FetchFilmDeps, cinema = BIG) => buildFilm(onlyCinema(await fetchFilm(QUERY, deps), cinema), SIX_PM);
+
+  it("answers for that cinema alone, up to its own last day", async () => {
+    const film = await at(
+      backend({
+        event: [
+          option("event", TODAY, "20:00"),
+          option("event", TOMORROW, "20:00", { ...big, ...NO_BLOCK }),
+          option("event", "2026-12-26", "20:00", big),
+          option("event", "2026-12-28", "20:00"),
+        ],
+        // The same id at another chain is another cinema.
+        hoyts: [option("hoyts", TOMORROW, "19:00", { cinemaId: "96" })],
+      }),
+    );
+    expect(film.options.map((o) => o.date)).toEqual(["2026-12-26", TOMORROW]);
+    expect(film.availability.dates.map((d) => d.state)).toEqual(["not-cached", "no-qualifying-block", "good-block"]);
+    expect(film.availability).toMatchObject({ maxCachedDate: "2026-12-26", earliest: { date: "2026-12-26" } });
+    expect(film.cinemas).toEqual([{ ...BIG, name: "IMAX Sydney" }]);
+  });
+
+  it("gives a sold figure only on days the chain shows the film nowhere else", async () => {
+    const sold = { state: "sold-held-now" as const, soldHeldPct: 95 };
+    const film = await at(
+      backend(
+        {
+          event: [
+            option("event", TOMORROW, "18:00", NO_BLOCK),
+            option("event", TOMORROW, "20:00", { ...big, ...NO_BLOCK }),
+            option("event", "2026-12-26", "20:00", { ...big, ...NO_BLOCK }),
+          ],
+        },
+        { event: [day(TOMORROW, sold), day("2026-12-26", sold)] },
+      ),
+    );
+    expect(film.availability.dates.slice(1)).toMatchObject([
+      { state: "no-qualifying-block", soldHeldPct: null },
+      { state: "sold-held-now", soldHeldPct: 95 },
+    ]);
+  });
+
+  it("is not affected by another chain's failure, and is not called gone when its own chain failed", async () => {
+    const hoytsDown = backend({ event: [option("event", TOMORROW, "20:00", big)], hoyts: new Error("500") });
+    expect((await at(hoytsDown)).failedChains).toEqual([]);
+    expect(cinemaStanding(await load(hoytsDown), BIG)).toBe("listed");
+    expect(cinemaStanding(await load(hoytsDown), { chain: "event", cinemaId: "1" })).toBe("gone");
+    expect(cinemaStanding(await load(hoytsDown), { chain: "hoyts", cinemaId: "1" })).toBe("unknown");
+  });
+
+  it("stays listed once its sessions have started", async () => {
+    const film = await load(backend({ event: [option("event", TODAY, "17:00", { ...big, cinemaName: "" })] }));
+    expect(film.cinemas).toEqual([{ ...BIG, name: "Event Cinemas" }]);
   });
 });
 

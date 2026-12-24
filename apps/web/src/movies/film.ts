@@ -13,6 +13,7 @@ import {
   type OptionsQuery,
 } from "./api";
 import { stablePartitionByDate } from "./byDate";
+import { displayCinemaName } from "./present";
 import type {
   AvailabilityDate,
   AvailabilityResponse,
@@ -24,6 +25,18 @@ import type {
 
 /** Requests in flight at once for one film. */
 export const FILM_MAX_PARALLEL = 4;
+
+export interface CinemaRef {
+  chain: Chain;
+  cinemaId: string;
+}
+
+export interface FilmCinema extends CinemaRef {
+  name: string;
+}
+
+export const isCinema = (ref: CinemaRef | null, o: CinemaRef): boolean =>
+  ref !== null && ref.chain === o.chain && ref.cinemaId === o.cinemaId;
 
 export interface FilmQuery {
   entries: readonly Pick<CatalogTitle, "movieKey" | "chain">[];
@@ -83,6 +96,8 @@ export interface Film {
   chains: FilmChain[];
   /** Chains missing in whole or part. Name them beside any claim about seats. */
   failedChains: Chain[];
+  /** Every cinema with a session, including one whose sessions have all started. By name. */
+  cinemas: FilmCinema[];
   availability: FilmAvailability;
 }
 
@@ -166,7 +181,7 @@ function byMostTogether(a: Option, b: Option): number {
 }
 
 /** A session cached without a start time cannot be shown to have started, so its date decides. */
-function isStillToCome(o: Option, now: { date: string; time: string }): boolean {
+export function isStillToCome(o: Option, now: { date: string; time: string }): boolean {
   return o.startsAt ? isUpcoming(o.startsAt, now) : o.date >= now.date;
 }
 
@@ -243,6 +258,36 @@ function buildDay(
   };
 }
 
+/** The same answers with every other cinema left out. Pass to {@link buildFilm} for a film at one cinema. */
+export function onlyCinema(data: FilmData, cinema: CinemaRef): FilmData {
+  const parts = data.parts
+    .filter((part) => part.chain === cinema.chain)
+    .map((part): FilmPart => {
+      const answers = [...part.byParty];
+      // /availability counts the whole chain, so its figure is this cinema's only on days no other one shows the film.
+      const shared = new Set(
+        answers.flatMap(([, res]) => res.options.filter((o) => !isCinema(cinema, o)).map((o) => o.date)),
+      );
+      return {
+        ...part,
+        byParty: new Map(
+          answers.map(([party, res]) => [party, { ...res, options: res.options.filter((o) => isCinema(cinema, o)) }]),
+        ),
+        availability: part.availability && {
+          ...part.availability,
+          dates: part.availability.dates.filter((d) => !shared.has(d.date)),
+        },
+      };
+    });
+  return { ...data, parts };
+}
+
+/** `unknown` while its chain is missing in whole or part, so it is not called gone. */
+export function cinemaStanding(whole: Film, cinema: CinemaRef): "listed" | "unknown" | "gone" {
+  if (whole.cinemas.some((c) => isCinema(cinema, c))) return "listed";
+  return whole.failedChains.includes(cinema.chain) ? "unknown" : "gone";
+}
+
 /** Merges a film's chains as they stand at `now`, leaving out every session that has started. */
 export function buildFilm(data: FilmData, now: { date: string; time: string } = sydneyNow()): Film {
   const { query, parts } = data;
@@ -282,6 +327,14 @@ export function buildFilm(data: FilmData, now: { date: string; time: string } = 
   });
   const failedChains = chains.filter((c) => c.error !== null).map((c) => c.chain);
 
+  const cinemas = new Map<string, FilmCinema>();
+  for (const { option: o } of [...upcoming, ...started]) {
+    const key = `${o.chain}:${o.cinemaId}`;
+    if (!cinemas.get(key)?.name || o.cinemaName.trim()) {
+      cinemas.set(key, { chain: o.chain, cinemaId: o.cinemaId, name: displayCinemaName(o) });
+    }
+  }
+
   const today = now.date;
   const maxCachedDate = latest(
     [...upcoming, ...started].map((p) => p.option.date).filter((d) => d >= today),
@@ -318,6 +371,7 @@ export function buildFilm(data: FilmData, now: { date: string; time: string } = 
     options: variesByDay ? stablePartitionByDate(ranked) : ranked,
     chains,
     failedChains,
+    cinemas: [...cinemas.values()].sort((a, b) => a.name.localeCompare(b.name)),
     availability: {
       party: headline ? partyFor(headline.date) : onlyParty,
       minScore: query.minScore,

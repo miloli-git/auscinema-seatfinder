@@ -1283,7 +1283,19 @@ input[type="checkbox"] {
   flex: none;
   gap: var(--sp-2);
 }
+.cinemapicker {
+  width: 210px;
+  text-overflow: ellipsis;
+}
 @media (max-width: 560px) {
+  .cinemapicker {
+    flex: 1;
+    padding: 0 0 0 6px;
+  }
+  .filmsummary__actions .btn {
+    flex: none;
+    padding: 0 var(--sp-3);
+  }
   .filmsummary {
     flex-direction: column;
     align-items: stretch;

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CopyLink } from "../components/CopyLink";
 import { MinScoreControl } from "../components/MinScoreControl";
@@ -6,18 +6,32 @@ import { formatShortDate, sydneyNow } from "../format";
 import { useMediaQuery } from "../useMediaQuery";
 import { composeHeaderSummary, missingChainsNote } from "./availabilityPresent";
 import { CinemaRow } from "./CinemaRow";
+import { CinemaPicker } from "./CinemaPicker";
 import { cinemaRows } from "./cinemaRows";
 import { DateAvailabilityStrip } from "./DateAvailabilityStrip";
-import type { Film } from "./film";
+import { cinemaStanding, isCinema, type CinemaRef, type Film } from "./film";
 import { FilmControls } from "./FilmControls";
 import type { TitleGroup } from "./grouping";
-import { defaultSort, formatLink, isSession, MIN_GROUP, SESSION_GONE, sessionUnknown, type FilmLink } from "./link";
+import {
+  CINEMA_GONE,
+  CINEMA_OTHER,
+  defaultSort,
+  formatLink,
+  isSession,
+  MIN_GROUP,
+  otherListings,
+  SESSION_GONE,
+  sessionUnchecked,
+  sessionUnknown,
+  type FilmLink,
+} from "./link";
 import { LinkNotice } from "./LinkNotice";
 import { OptionSeatMapPanel, SEAT_PANEL_TITLE_ID } from "./OptionSeatMapPanel";
-import { dayNotice, displayMovieTitle } from "./present";
+import { dayNotice, displayMovieTitle, hasGoodSeats } from "./present";
 import { SeatSheet } from "./SeatSheet";
-import type { Option } from "./types";
+import type { CatalogCinema, Option } from "./types";
 import { useFilm } from "./useFilm";
+import { useOtherListing } from "./useOtherListing";
 import { useSeatMap } from "./useSeatMap";
 
 // Same width as the .filmstage columns in styles.css.
@@ -25,6 +39,10 @@ const SIDE_BY_SIDE = "(min-width: 980px)";
 
 interface Props {
   film: TitleGroup;
+  /** Every film by its name in a link. */
+  films: ReadonlyMap<string, TitleGroup>;
+  /** Names a chosen cinema whose own chain did not load. */
+  catalogCinemas: readonly CatalogCinema[];
   /** Everything the address holds: the day, party, sort and session on screen. */
   link: FilmLink;
   /** What the link asked for and could not have. */
@@ -34,7 +52,7 @@ interface Props {
   onMinScoreChange: (n: number) => void;
   /** Drops a part of the link that the loaded film shows to be out of date. */
   onCorrect: (patch: Partial<FilmLink>, why: readonly string[]) => void;
-  /** The reader has chosen a day or a time, so the notices are done with. */
+  /** The reader has chosen a cinema, a day or a time, so the notices are done with. */
   onMoveOn: () => void;
   onMapOpen: (open: boolean) => void;
   onBack: () => void;
@@ -58,9 +76,16 @@ function failureNote(film: Film): string | null {
   return notes.length > 0 ? `${notes.join(". ")}.` : null;
 }
 
+const at = (cinema: { name: string } | null): string => (cinema ? ` at ${cinema.name}` : "");
+
+const atStart = (cinema: { name: string } | null, sentence: string): string =>
+  cinema ? `At ${cinema.name}, ${sentence[0]!.toLowerCase()}${sentence.slice(1)}` : sentence;
+
 /** One film: a day at a time, one row per cinema. */
 export function FilmScreen({
   film: group,
+  films,
+  catalogCinemas,
   link,
   notices,
   minScore,
@@ -71,27 +96,42 @@ export function FilmScreen({
   onMapOpen,
   onBack,
 }: Props) {
-  const { party, groupMode, dayCounts, sort: lens, session } = link;
+  const { party, groupMode, dayCounts, sort: lens, session, cinema } = link;
   const [moreOpen, setMoreOpen] = useState(false);
 
   const groupParty = Math.max(MIN_GROUP, party);
   const partyOn = (date: string): number => (groupMode ? (dayCounts.get(date) ?? groupParty) : party);
 
-  const state = useFilm({
-    entries: group.entries,
-    party: groupMode ? groupParty : party,
-    minScore,
-    dayCounts: groupMode ? dayCounts : undefined,
-  });
+  const state = useFilm(
+    {
+      entries: group.entries,
+      party: groupMode ? groupParty : party,
+      minScore,
+      dayCounts: groupMode ? dayCounts : undefined,
+    },
+    cinema,
+  );
   const film = state.status === "ready" ? state.film : null;
-  // Keeps the day strip in place while a change of party or score loads.
-  const [lastFilm, setLastFilm] = useState<Film | null>(null);
-  if (film && film !== lastFilm) setLastFilm(film);
-  const shown = film ?? lastFilm;
+  const whole = (state.status !== "idle" && state.status !== "loading" && state.whole) || null;
+  // Keeps the day strip and the cinemas in place while a change of party or score loads.
+  const [last, setLast] = useState<{ film: Film; whole: Film; cinema: CinemaRef | null } | null>(null);
+  if (state.status === "ready" && film !== last?.film) setLast({ film: state.film, whole: state.whole, cinema });
+  const sameCinema = last !== null && (cinema === null ? last.cinema === null : isCinema(last.cinema, cinema));
+  const shown = film ?? (sameCinema ? last.film : null);
+  const listing = whole ?? last?.whole ?? null;
+
+  const standing = whole && cinema ? cinemaStanding(whole, cinema) : null;
+  const chosen =
+    cinema === null || standing === "gone"
+      ? null
+      : (listing?.cinemas.find((c) => isCinema(cinema, c)) ?? {
+          ...cinema,
+          name: catalogCinemas.find((c) => c.chain === cinema.chain && c.id === cinema.cinemaId)?.name || "Chosen cinema",
+        });
 
   // Held while the list loads again, and after the session starts.
   const [held, setHeld] = useState<Option | null>(null);
-  const listed = film?.options.find((o) => isSession(session, o));
+  const listed = whole?.options.find((o) => isSession(session, o));
   if (listed && listed !== held) setHeld(listed);
   const selected = held && isSession(session, held) ? held : null;
   const seats = useSeatMap(selected);
@@ -122,24 +162,58 @@ export function FilmScreen({
   }, [mapOpen, onMapOpen]);
 
   // While a chain is missing, neither the session nor the day is known to be gone.
-  const sessionPending = film !== null && session !== null && !selected;
-  const sessionChainFailed = sessionPending && film.failedChains.includes(session.chain);
-  const sessionGone = sessionPending && !sessionChainFailed;
+  const missingSession = whole !== null && !selected ? session : null;
+  const sessionChainFailed = missingSession !== null && whole !== null && whole.failedChains.includes(missingSession.chain);
+  const listings = useMemo(
+    () => (session ? otherListings(films, group, session.chain) : null),
+    [films, group, session],
+  );
+  const lookFor =
+    missingSession && listings && listings.size > 0 && !sessionChainFailed ? { session: missingSession, listings } : null;
+  const openListing = useCallback((name: string) => onChange({ film: name }), [onChange]);
+  const lookup = useOtherListing(lookFor, { party, minScore }, openListing);
+  // The other listing may have the link's cinema and day too, so nothing is judged until it has answered.
+  const looking = lookFor !== null && lookup === "looking";
+  const sessionUnavailable = sessionChainFailed || (lookFor !== null && lookup === "failed");
+  const sessionLost = missingSession !== null && !sessionUnavailable && !looking ? missingSession.chain : null;
+  const lostChain = whole?.chains.find((c) => c.chain === sessionLost);
+  const sessionChecked = lookFor !== null || (lostChain !== undefined && lostChain.status !== "not-covered");
+  const cinemaLost = standing === "gone" && !looking;
+  const sessionElsewhere = cinema !== null && standing !== "gone" && selected !== null && !isCinema(cinema, selected);
   const dayGone =
     film !== null &&
     picked !== null &&
     !selected &&
+    !looking &&
     film.failedChains.length === 0 &&
     !film.availability.dates.some((d) => d.date === picked);
-  useEffect(() => {
-    if (sessionGone) onCorrect({ session: null }, [SESSION_GONE]);
-    if (dayGone) {
-      const instead = opening ? ` Showing ${formatShortDate(opening)} instead.` : "";
-      onCorrect({ day: null }, [`We have no sessions for ${formatShortDate(picked)}.${instead}`]);
-    }
-  }, [sessionGone, dayGone, picked, opening, onCorrect]);
-  const allNotices = sessionChainFailed ? [...notices, sessionUnknown(session.chain)] : notices;
+  const dayGoneNote = dayGone ? `We have no sessions for ${formatShortDate(picked)}${at(chosen)}.` : null;
+  // Before paint, so a view that is about to be corrected never shows.
+  useLayoutEffect(() => {
+    if (sessionLost) onCorrect({ session: null }, [sessionChecked ? SESSION_GONE : sessionUnchecked(sessionLost)]);
+    if (cinemaLost) onCorrect({ cinema: null }, [CINEMA_GONE]);
+    if (sessionElsewhere) onCorrect({ cinema: null }, [CINEMA_OTHER]);
+    if (dayGoneNote) onCorrect({ day: null }, [dayGoneNote]);
+  }, [sessionLost, sessionChecked, cinemaLost, sessionElsewhere, dayGoneNote, onCorrect]);
+  const allNotices = sessionUnavailable && session ? [...notices, sessionUnknown(session.chain)] : notices;
 
+  // A link may name a session and not its day, and closing the map must not leave that day.
+  const listedDay = listed?.date ?? null;
+  const dayToKeep = listedDay !== null && listedDay !== link.day ? listedDay : null;
+  useEffect(() => {
+    if (dayToKeep !== null) onChange({ day: dayToKeep });
+  }, [dayToKeep, onChange]);
+
+  const pickCinema = (next: CinemaRef | null): void => {
+    const inNext = (o: Option): boolean => next === null || isCinema(next, o);
+    // A day chosen for its good seats stays only if this cinema has some too.
+    const keepDay = next === null || listing?.options.some((o) => o.date === picked && inNext(o) && hasGoodSeats(o));
+    onMoveOn();
+    onChange({
+      cinema: next && { chain: next.chain, cinemaId: next.cinemaId },
+      ...(!(selected && inNext(selected)) && { session: null, ...(!keepDay && { day: null }) }),
+    });
+  };
   const pickDay = (date: string): void => {
     onMoveOn();
     onChange({ day: date, session: null });
@@ -158,7 +232,9 @@ export function FilmScreen({
   useEffect(() => {
     const closedId = lastOpenId.current;
     lastOpenId.current = selectedId;
-    if (selectedId !== null || closedId === null || document.activeElement !== document.body) return;
+    // A sheet opened by a link gives focus back to the title, which held it before.
+    const focusIsFree = document.activeElement === document.body || document.activeElement === headingRef.current;
+    if (selectedId !== null || closedId === null || !focusIsFree) return;
     const buttons = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-session]") ?? [])];
     // Behind the sheet the list has not moved, so it must not scroll now either.
     buttons.find((b) => b.dataset.session === closedId)?.focus({ preventScroll: !sideBySide });
@@ -187,7 +263,7 @@ export function FilmScreen({
   const failure = film && failureNote(film);
   const dayRow = film?.availability.dates.find((d) => d.date === day);
   const dayMissing = dayRow ? (dayRow.missingChains ?? []) : (film?.failedChains ?? []);
-  const notice = day && film ? dayNotice(dayOptions, film.availability.minScore) : null;
+  const notice = day && film ? dayNotice(dayOptions, film.availability.minScore, undefined, chosen?.name) : null;
 
   return (
     <div className="movieforward">
@@ -218,13 +294,19 @@ export function FilmScreen({
           {state.status === "loading" && "Finding sessions…"}
           {film && (
             <>
-              {composeHeaderSummary(film.availability, undefined, film.availability)}.
+              {atStart(chosen, composeHeaderSummary(film.availability, undefined, film.availability))}.
               {day !== null && day === opening && day !== today && ` Showing ${formatShortDate(day)}, not today.`}
               {failure && <strong> {failure}</strong>}
             </>
           )}
         </p>
         <div className="filmsummary__actions">
+          <CinemaPicker
+            cinemas={listing?.cinemas ?? []}
+            missingChains={whole?.failedChains ?? []}
+            chosen={chosen}
+            onChange={pickCinema}
+          />
           <CopyLink url={shareUrl} />
           <button
             type="button"
@@ -266,8 +348,10 @@ export function FilmScreen({
           {film && day && dayOptions.length === 0 && dayMissing.length === 0 && (
             <div className="empty">
               {dayRow?.state === "all-started"
-                ? `Every session we know of on ${formatShortDate(day)} has started.`
-                : `No sessions on ${formatShortDate(day)} at the cinemas we cover.`}
+                ? `Every session we know of on ${formatShortDate(day)}${at(chosen)} has started.`
+                : chosen
+                  ? `No sessions that we know of on ${formatShortDate(day)}${at(chosen)}.`
+                  : `No sessions on ${formatShortDate(day)} at the cinemas we cover.`}
             </div>
           )}
           {notice && <div className="banner banner--honest">{notice}</div>}

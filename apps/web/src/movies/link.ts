@@ -2,13 +2,14 @@
 
 import { chainLabel, formatShortDate } from "../format";
 import type { Chain } from "../types";
+import type { CinemaRef } from "./film";
 import { normalizeTitle, type TitleGroup } from "./grouping";
 import { LENSES, type Lens } from "./lenses";
 
 export const MIN_GROUP = 2;
 const MAX_PARTY = 20;
 const MAX_FILM_LENGTH = 200;
-const MAX_SESSION_LENGTH = 100;
+const MAX_ID_LENGTH = 100;
 const MAX_DAY_COUNTS = 60;
 const CHAINS: readonly Chain[] = ["event", "hoyts", "reading", "village"];
 
@@ -20,6 +21,8 @@ export interface SessionRef {
 export interface FilmLink {
   /** A name from {@link nameFilms}, or whatever the address said until the film list has loaded. */
   film: string | null;
+  /** null is all cinemas. */
+  cinema: CinemaRef | null;
   /** null follows the film's opening day. */
   day: string | null;
   party: number;
@@ -35,6 +38,7 @@ export const defaultSort = (groupMode: boolean): Lens => (groupMode ? "together"
 
 export const EMPTY_LINK: FilmLink = {
   film: null,
+  cinema: null,
   day: null,
   party: 1,
   groupMode: false,
@@ -59,7 +63,18 @@ function isRealDate(raw: string): boolean {
   return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(raw);
 }
 
-/** Reads an address. `issues` says, for the reader, what could not be used. It never repeats the value. */
+/** "event:96", split at the first colon. */
+function chainAndId(raw: string): { chain: Chain; id: string } | null {
+  const colon = raw.indexOf(":");
+  const chain = CHAINS.find((c) => c === raw.slice(0, colon));
+  const id = raw.slice(colon + 1);
+  return chain && id && id.length <= MAX_ID_LENGTH ? { chain, id } : null;
+}
+
+/**
+ * Reads an address. `issues` says, for the reader, what could not be used. It never repeats the value, and
+ * never names what is shown instead: the reader can change that while the message stays.
+ */
 export function parseLink(search: string, today: string): { link: FilmLink; issues: string[] } {
   const params = new URLSearchParams(search);
   const issues: string[] = [];
@@ -71,12 +86,20 @@ export function parseLink(search: string, today: string): { link: FilmLink; issu
     return value;
   };
 
+  const cinema = read(
+    "cinema",
+    (raw): CinemaRef | null => {
+      const ref = chainAndId(raw);
+      return ref && { chain: ref.chain, cinemaId: ref.id };
+    },
+    "The cinema in this link could not be read, so all cinemas are shown.",
+  );
   let day = read("day", (raw) => (isRealDate(raw) ? raw : null), "The day in this link could not be read.");
   if (day !== null && day < today) {
     issues.push(`The day in this link, ${formatShortDate(day)}, has passed.`);
     day = null;
   }
-  const party = read("party", (raw) => wholeNumber(raw, 1, MAX_PARTY), "The party size in this link could not be used, so it is 1.");
+  const party = read("party", (raw) => wholeNumber(raw, 1, MAX_PARTY), "The party size in this link could not be used.");
 
   const group = params.get("group");
   const dayCounts = new Map<string, number>();
@@ -93,20 +116,18 @@ export function parseLink(search: string, today: string): { link: FilmLink; issu
   const sort = read(
     "sort",
     (raw) => LENSES.find((l) => l.value === raw)?.value ?? null,
-    "The sort in this link is not one we have, so this is the usual one.",
+    "The sort in this link is not one we have.",
   );
   const minScore = read(
     "min",
     (raw) => wholeNumber(raw, 0, 100),
-    "The minimum score in this link could not be used, so this is the usual one.",
+    "The minimum score in this link could not be used.",
   );
   const session = read(
     "session",
     (raw): SessionRef | null => {
-      const colon = raw.indexOf(":");
-      const chain = CHAINS.find((c) => c === raw.slice(0, colon));
-      const sessionId = raw.slice(colon + 1);
-      return chain && sessionId && sessionId.length <= MAX_SESSION_LENGTH ? { chain, sessionId } : null;
+      const ref = chainAndId(raw);
+      return ref && { chain: ref.chain, sessionId: ref.id };
     },
     "The session in this link could not be read.",
   );
@@ -114,6 +135,7 @@ export function parseLink(search: string, today: string): { link: FilmLink; issu
   return {
     link: {
       film: params.get("film"),
+      cinema,
       day,
       party: party ?? EMPTY_LINK.party,
       groupMode: group !== null,
@@ -130,6 +152,7 @@ export function parseLink(search: string, today: string): { link: FilmLink; issu
 export function formatLink(link: FilmLink): string {
   if (link.film === null) return "";
   const params = new URLSearchParams({ film: link.film });
+  if (link.cinema) params.set("cinema", `${link.cinema.chain}:${link.cinema.cinemaId}`);
   if (link.day !== null) params.set("day", link.day);
   if (link.party !== EMPTY_LINK.party) params.set("party", String(link.party));
   if (link.groupMode) {
@@ -164,6 +187,23 @@ export function nameFilms(groups: readonly TitleGroup[]): Map<string, TitleGroup
   return names;
 }
 
+/** The title a group was made from, without the movieKey that sets a chain's extra listing apart. */
+function sharedKey(g: TitleGroup): string {
+  const extra = g.entries.find((e) => g.key.endsWith(`#${e.movieKey}`));
+  return extra ? g.key.slice(0, -(extra.movieKey.length + 1)) : g.key;
+}
+
+/** One chain's movieKeys for the same title under other names, by name. */
+export function otherListings(names: ReadonlyMap<string, TitleGroup>, group: TitleGroup, chain: Chain): Map<string, string[]> {
+  const found = new Map<string, string[]>();
+  for (const [name, g] of names) {
+    if (g.key === group.key || sharedKey(g) !== sharedKey(group)) continue;
+    const keys = g.entries.filter((e) => e.chain === chain).map((e) => e.movieKey);
+    if (keys.length > 0) found.set(name, keys);
+  }
+  return found;
+}
+
 /** Finds a film by its name in a link, or by any chain's spelling of the title. `exact` is false for a stand-in. */
 export function findFilm(names: ReadonlyMap<string, TitleGroup>, wanted: string): { name: string; exact: boolean } | null {
   if (wanted.length > MAX_FILM_LENGTH) return null;
@@ -187,5 +227,9 @@ export const FILM_GONE =
   "The film in this link is not on the list now. It may have finished, or its title may have changed.";
 export const LISTING_GONE = "The listing in this link is gone. This is the film's main listing.";
 export const SESSION_GONE = "That session has started or is no longer listed.";
+export const CINEMA_GONE = "We have no sessions for this film at the cinema asked for, so all cinemas are shown.";
+export const CINEMA_OTHER = "That session is at another cinema, so all cinemas are shown.";
+export const sessionUnchecked = (chain: Chain): string =>
+  `We have no ${chainLabel(chain)} data for this film, so the session in this link could not be checked.`;
 export const sessionUnknown = (chain: Chain): string =>
   `${chainLabel(chain)} could not be fully loaded, so the session in this link cannot be shown now.`;
