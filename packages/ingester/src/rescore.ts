@@ -2,8 +2,8 @@
  * One-off rescore of cached seats after the scoring curve changed, without asking a chain anything.
  *
  * The cache keeps free seats only, so the size of the room is missing. The first formula depended on
- * that size, so the old scores of a room's sessions together give it back: the smallest room that
- * explains every one of them. A session it cannot explain is left for its next refresh.
+ * that size, so the old scores of a room's sessions together give it back, when they show most of the
+ * room and only one room explains them all. Any other session keeps its old scores until its next refresh.
  */
 import { SCORE_VERSION, scorePosition, type ColumnSpan, type RoomSpan } from "@auscinema/core";
 import type { Pool } from "./db.js";
@@ -40,6 +40,8 @@ export function firstScore(seat: Omit<StoredSeat, "seatId" | "score">, room: Roo
   return seat.areaKind === "frontsection" ? Math.min(score, 45) : score;
 }
 
+/** Share of a room's seats its sessions must show between them. Below it, a hidden row could be the widest. */
+const MIN_SEEN = 0.75;
 const MAX_HIDDEN_ROWS = 6;
 const MAX_HIDDEN_SEATS = 20;
 
@@ -52,37 +54,34 @@ function splits(max: number): [number, number][] {
 const ROW_SPLITS = splits(MAX_HIDDEN_ROWS);
 const SEAT_SPLITS = splits(MAX_HIDDEN_SEATS);
 
-/** The smallest room whose first scores are exactly the stored ones, or null. */
+/** The one room whose first scores are exactly the stored ones. Null when none fits, or more than one. */
 export function solveRoom(seats: readonly StoredSeat[]): Room | null {
   const byRow = Map.groupBy(seats, (s) => s.row);
   const front = Math.min(...byRow.keys());
   const back = Math.max(...byRow.keys());
+  let found: Room | null = null;
   for (const [before, behind] of ROW_SPLITS) {
     const depth = { minRow: front - before, maxRow: back + behind, minCol: 0, maxCol: 0 };
     const rows = new Map<number, ColumnSpan>();
+    let ambiguous = false;
     for (const [row, rowSeats] of byRow) {
       const left = Math.min(...rowSeats.map((s) => s.col));
       const right = Math.max(...rowSeats.map((s) => s.col));
-      const fit = SEAT_SPLITS.map(([l, r]) => ({ minCol: left - l, maxCol: right + r })).find((span) =>
+      const fits = SEAT_SPLITS.map(([l, r]) => ({ minCol: left - l, maxCol: right + r })).filter((span) =>
         rowSeats.every((s) => firstScore(s, depth, span) === s.score),
       );
-      if (!fit) break;
-      rows.set(row, fit);
+      if (!fits[0]) break;
+      ambiguous ||= fits.length > 1;
+      rows.set(row, fits[0]);
     }
     if (rows.size < byRow.size) continue;
+    if (ambiguous || found) return null;
     const spans = [...rows.values()];
     const minCol = Math.min(...spans.map((s) => s.minCol));
     const maxCol = Math.max(...spans.map((s) => s.maxCol));
-    return { span: { ...depth, minCol, maxCol }, rows };
+    found = { span: { ...depth, minCol, maxCol }, rows };
   }
-  return null;
-}
-
-function explains(room: Room, seats: readonly StoredSeat[]): boolean {
-  return seats.every((s) => {
-    const row = room.rows.get(s.row);
-    return row !== undefined && firstScore(s, room.span, row) === s.score;
-  });
+  return found;
 }
 
 interface Pooled {
@@ -117,18 +116,11 @@ function poolSessions(sessions: readonly StoredSession[]): Pooled[] {
 export function rescoreSessions(sessions: readonly StoredSession[]): Map<string, { seatId: string; score: number }[]> {
   const out = new Map<string, { seatId: string; score: number }[]>();
   for (const cinema of Map.groupBy(sessions, (s) => JSON.stringify([s.chain, s.cinemaId])).values()) {
-    const pools = [...Map.groupBy(cinema, (s) => JSON.stringify([s.screen, s.totalSeats])).values()]
-      .flatMap(poolSessions)
-      .sort((a, b) => b.seats.size - a.seats.size);
-    const solved: { screen: string | null; room: Room }[] = [];
+    const pools = [...Map.groupBy(cinema, (s) => JSON.stringify([s.screen, s.totalSeats])).values()].flatMap(poolSessions);
     for (const pool of pools) {
-      const seats = [...pool.seats.values()];
-      const screen = pool.sessions[0]!.screen;
-      // A fuller view of the same screen beats solving a nearly sold out session by itself.
-      const known = solved.find((s) => s.screen === screen && explains(s.room, seats));
-      const room = known?.room ?? solveRoom(seats);
+      if (!(pool.seats.size >= MIN_SEEN * (pool.sessions[0]!.totalSeats ?? Infinity))) continue;
+      const room = solveRoom([...pool.seats.values()]);
       if (!room) continue;
-      if (!known) solved.push({ screen, room });
       for (const session of pool.sessions) {
         out.set(
           session.id,

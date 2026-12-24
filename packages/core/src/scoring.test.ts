@@ -180,12 +180,12 @@ test("the centre of the front row is poor and the centre of the back row is fair
   assert.ok(at(20, 20) >= 65 && at(20, 20) < DEFAULT_MIN_SCORE);
 });
 
-test("a row shifted to one side is judged by the room as well as by itself", () => {
+test("a row cut short on one side is judged from the middle of the room, not its own", () => {
   const shifted = { minCol: 0, maxCol: 24 };
   const score = (col: number) => scorePosition({ row: IDEAL_ROW, col }, WIDE, shifted);
   assert.ok(score(3) < 20, "at the wall of the room");
-  assert.ok(score(24) < 50, "the middle of the room, but the end of its row");
-  assert.ok(score(16) >= 85, "near the middle of both");
+  assert.ok(score(24) >= 85, "the end of its row, but near the middle of the room");
+  assert.equal(score(16), score(24), "the same distance either side of the middle");
 });
 
 test("in a six-seat row even the end seats are not an edge", () => {

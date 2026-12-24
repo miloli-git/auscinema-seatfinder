@@ -621,6 +621,21 @@ input[type="checkbox"] {
 .scorepill[data-band="good"] span {
   color: var(--sw-good-fg);
 }
+.scorepill[data-band="ok"] {
+  background: var(--sw-ok-bg);
+  border-color: transparent;
+}
+.scorepill[data-band="ok"] b,
+.scorepill[data-band="ok"] span {
+  color: var(--sw-ok-fg);
+}
+.scorepill[data-band="weak"] {
+  background: var(--sw-weak-bg);
+}
+.scorepill[data-band="weak"] b,
+.scorepill[data-band="weak"] span {
+  color: var(--sw-weak-fg);
+}
 .sess__time {
   font-family: var(--geo);
   font-size: var(--t-md);

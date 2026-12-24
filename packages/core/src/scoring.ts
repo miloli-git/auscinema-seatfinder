@@ -10,7 +10,7 @@ const FRONT_SECTION_CAP = 45;
 const DEFAULT_TARGET_DEPTH = 0.65;
 
 // How far from the ideal a part of the score halves. The first figure is a share of the room or row, the
-// second a floor in seats or rows, so a few seats from the centre is no edge in a small room.
+// second a floor in columns or rows, so a few seats from the centre is no edge in a small room.
 const HALF_SIDE = { share: 0.55, floor: 3.5 };
 const HALF_FORWARD = { share: 0.5, floor: 1.5 };
 const HALF_BACK = { share: 0.43, floor: 1.5 };
@@ -68,14 +68,9 @@ function falloff(distance: number, half: { share: number; floor: number }, size:
   return 1 / (1 + (distance / Math.max(half.share * size, half.floor)) ** 4);
 }
 
-function offCentre(col: number, span: ColumnSpan): number {
-  const distance = Math.abs(col - (span.minCol + span.maxCol) / 2);
-  return falloff(distance, HALF_SIDE, (span.maxCol - span.minCol) / 2);
-}
-
 /**
- * Score a position 0-100: depth times side, so a good row cannot rescue an edge seat. No chain says
- * where the screen is, so the side is the worse of the seat's place in the room and in its own row.
+ * Score a position 0-100: depth times side, so a good row cannot rescue an edge seat. The side is the
+ * distance from the middle of the room, because a row cut short on one side has its own middle elsewhere.
  */
 export function scorePosition(
   seat: { row: number; col: number; areaKind?: string },
@@ -88,7 +83,8 @@ export function scorePosition(
   const rowsBehindIdeal =
     rowSpan === 0 ? 0 : seat.row - room.minRow - (pref?.targetDepth ?? DEFAULT_TARGET_DEPTH) * rowSpan;
   const depth = falloff(Math.abs(rowsBehindIdeal), rowsBehindIdeal < 0 ? HALF_FORWARD : HALF_BACK, rowSpan);
-  const side = Math.min(offCentre(seat.col, room), offCentre(seat.col, ownRow));
+  const offCentre = Math.abs(seat.col - (room.minCol + room.maxCol) / 2);
+  const side = falloff(offCentre, HALF_SIDE, (ownRow.maxCol - ownRow.minCol) / 2);
 
   const depthWeight = pref?.depthWeight ?? 0.5;
   const sideWeight = pref?.centralityWeight ?? 0.5;

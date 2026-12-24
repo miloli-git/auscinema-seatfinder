@@ -13,9 +13,10 @@ half distance, and falls steeply after it: `1 / (1 + (distance / half distance)^
 |---|---|---|---|
 | Depth, towards the screen | 65% of the way back | half the depth of the room | 1.5 rows |
 | Depth, towards the back wall | 65% of the way back | 43% of the depth of the room | 1.5 rows |
-| Side | the middle | 55% of the way from the middle to the wall | 3.5 seats |
+| Side | the middle of the room | 55% of half the row's width | 3.5 columns |
 
-The floors keep small rooms sensible: in a six-seat row every seat is close to the middle.
+The floors keep small rooms sensible: in a six-seat row every seat is close to the middle. An aisle takes
+up columns too, so the outer pair of a row of four pairs with aisles between them still counts as an edge.
 
 What that gives in a wide room:
 
@@ -29,12 +30,13 @@ What that gives in a wide room:
 
 ## Which middle
 
-No chain says where the screen is. A row that is shifted or cut short has its own middle, which may not
-be the middle of the room. The side is measured against both, and the worse one counts, so a good seat is
-near the middle of each. Rows and columns come from the real seats only, never from aisles.
+No chain says where the screen is, so the middle of the room stands in for it. A row that is cut short on
+one side has its own middle elsewhere, and that one is not used: two seats of a row that are equally far
+from the middle of the room score the same. How far is too far depends on the width of the row, so the
+last seats of a wide row stay an edge. The size of a room comes from its real seats, never from aisles.
 
 Hoyts sends the order of its seats and gaps, not positions. Every row in the saved Hoyts maps fills the
-same grid, so the order works as a position, but the page still marks those maps as approximate.
+same grid, gaps included, so the order works as a position, but the page still marks those maps as approximate.
 
 ## Limits on a score
 
@@ -66,3 +68,10 @@ its own copy in `apps/web/src/format.ts`, and a test keeps the two equal. The ot
 The cache stores scores, so raise `SCORE_VERSION` with the curve. `session_seats.score_version` records
 which curve wrote a score. `packages/ingester/src/rescore.ts` moves cached scores from the first curve to
 this one without asking a chain. It knows only the first curve, so a later change needs its own way over.
+
+It has to work out the size of each room from the old scores. It does so only when the cached sessions of a
+screen show at least three quarters of the seats between them and exactly one room explains the scores.
+Other sessions keep their old scores, with no `score_version`, until their next refresh.
+
+There is no way back in the code. To undo a deploy that changed the curve, restore `sessions` and
+`session_seats` from a dump taken before it, then start the previous version.

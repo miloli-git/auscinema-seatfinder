@@ -6,7 +6,7 @@ import { DEFAULT_MIN_SCORE, scoreAvailableSeats, type SeatMap } from "@auscinema
 import { createPool, type Pool } from "./db.js";
 import { upsertSessionWithSeats } from "./persist.js";
 import { defaultRegistry, resolveAdapter } from "./registry.js";
-import { firstScore, rescoreSessions, rescoreStoredSeats, type StoredSession } from "./rescore.js";
+import { firstScore, rescoreSessions, rescoreStoredSeats, solveRoom, type StoredSession } from "./rescore.js";
 import { countSeatableTotal } from "./sweep.js";
 
 const dbSkip: string | false = process.env.DATABASE_URL ? false : "DATABASE_URL not set; skipping db tests";
@@ -112,9 +112,29 @@ test("two rooms that share a key are told apart, and unexplained scores are left
   assert.equal(out.has("odd"), false);
 });
 
+test("a session that shows too little of its room keeps its old scores", async () => {
+  const map = emptied(await room("event", "getseating.session-15433720.json"));
+  const thin = storedBefore(map, "thin", (i) => i % 10 === 0);
+  assert.equal(rescoreSessions([thin]).size, 0);
+  assert.equal(rescoreSessions([{ ...thin, totalSeats: null }]).size, 0, "nor is an unknown size a pass");
+  const full = storedBefore(map, "full", (i) => i % 10 !== 0);
+  assert.deepEqual([...rescoreSessions([thin, full]).keys()].sort(), ["full", "thin"], "a fuller session settles both");
+});
+
+test("scores that more than one room explains give no room", () => {
+  const seat = { seatId: "a", row: 5, col: 5, areaKind: null };
+  const wide = { minRow: 0, maxRow: 9, minCol: 0, maxCol: 10 };
+  assert.equal(solveRoom([{ ...seat, score: firstScore(seat, wide, wide) }]), null);
+});
+
 let pool: Pool;
 before(async () => {
   if (dbSkip) return;
+  assert.notEqual(
+    new URL(process.env.DATABASE_URL!).pathname.replace(/^\//, ""),
+    "seatfinder",
+    "refusing to run destructive rescore tests against the live seatfinder database",
+  );
   pool = createPool();
   await pool.query(await readFile(new URL("../../../db/schema.sql", import.meta.url), "utf8"));
 });
