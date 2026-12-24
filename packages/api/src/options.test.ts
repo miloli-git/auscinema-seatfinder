@@ -589,6 +589,24 @@ test("/catalog titles only lists movies with sessionCount > 0 (liveness-filtered
   assert.equal(dune.sessionCount, 1);
 });
 
+test("/catalog titles leave out a chain whose sessions have all started", { skip: dbSkip }, async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+  const started = { date: today, startTime: `${today}T00:00:00.000Z` };
+  await insertSession({ id: "started-only", movieId: "1", ...started });
+  await insertSession({ id: "started", chain: "hoyts", movieId: "2", ...started });
+  await insertSession({ id: "to-come", chain: "hoyts", movieId: "2" });
+  await insertSession({ id: "no-time", chain: "reading", movieId: "3", date: today, startTime: null });
+
+  const { titles } = await getCatalog();
+  assert.deepEqual(
+    titles.map((t) => [t.movieKey, t.sessionCount]).sort(),
+    [
+      ["hoyts:2", 1],
+      ["reading:3", 1],
+    ],
+  );
+});
+
 test("/catalog titles sessionCount aggregates multiple live sessions for the same movieKey", { skip: dbSkip }, async () => {
   await insertSession({ id: "cat-a", movieId: "555", movieName: "Dune: Part Two" });
   await insertSession({ id: "cat-b", movieId: "555", movieName: "Dune: Part Two", cinemaId: "C2" });

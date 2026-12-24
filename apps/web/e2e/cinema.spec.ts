@@ -146,7 +146,7 @@ test("a cinema with no good seats says so, and shows no other cinema", async ({ 
   await expect(page.locator('.datestrip [data-state="good-block"]')).toHaveCount(0);
 });
 
-test("a chosen day stays only when the new cinema has good seats on it", async ({ page, baseURL }) => {
+test("a chosen day stays only when the new cinema has good seats on it, and comes back with the old one", async ({ page, baseURL }) => {
   await install(page, baseURL!);
   await page.goto(`/${FILM}&day=${isoDay(3)}`);
   await expect(names(page)).toHaveCount(2);
@@ -157,8 +157,8 @@ test("a chosen day stays only when the new cinema has good seats on it", async (
   await expect(pressedDay(page)).toContainText(dayNumber(FIRST_GOOD));
   await expect.poll(() => query(page)).toBe(AT_BIG);
   await picker(page).selectOption({ label: "All cinemas" });
-  await expect(pressedDay(page)).toContainText(dayNumber(2));
-  await expect.poll(() => query(page)).toBe(FILM);
+  await expect(pressedDay(page)).toContainText(dayNumber(3));
+  await expect.poll(() => query(page)).toBe(`${FILM}&day=${isoDay(3)}`);
 });
 
 test("Plan group keeps to the chosen cinema", async ({ page, baseURL }) => {

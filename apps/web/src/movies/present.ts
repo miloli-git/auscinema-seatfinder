@@ -2,7 +2,8 @@
 // (types.ts) so display formatting can be unit-tested without dragging in components.
 
 import { chainLabel, relativeTimeAgo } from "../format";
-import type { Chain } from "../types";
+import type { SeatPick } from "../seatPick";
+import type { Chain, ScoredSeat } from "../types";
 import type { Option, OptionFreshness } from "./types";
 
 /**
@@ -76,6 +77,23 @@ export function fitTierLabel(o: Option, party: number): string | null {
 /** Seats for the whole party together, all above the minimum score. */
 export function hasGoodSeats(o: Option): boolean {
   return o.fitTier === "together" && o.bestBlockScore !== null;
+}
+
+/** Why the live map is worse than the score in the list, or null when it is not or the two do not compare. */
+export function soldSinceNote(
+  option: Option,
+  scored: readonly ScoredSeat[],
+  pick: SeatPick | null,
+  party: number,
+  minScore: number,
+  now: number = Date.now(),
+): string | null {
+  const listed = option.bestBlockScore;
+  // A change of party or minimum shows at once, before the list has its scores for it.
+  if (listed === null || !hasGoodSeats(option) || (option.effectiveParty ?? 1) !== party || listed < minScore) return null;
+  const left = pick ? pick.score : party <= 1 ? Math.max(0, ...scored.map((s) => s.score)) : 0;
+  if (left >= listed) return null;
+  return `The list said ${listed}, checked ${relativeTimeAgo(option.freshness.asOf, now)}. Seats have likely sold since`;
 }
 
 export function noGoodSeatsLabel(party: number): string {

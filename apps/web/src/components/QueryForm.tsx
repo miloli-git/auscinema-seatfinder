@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { AreaKind, Cinema, Movie } from "../types";
 import { SELECTABLE_AREA_KINDS } from "../types";
 import { fetchCinemas, fetchMovies } from "../api";
+import { normalizeTitle } from "../movies/grouping";
+import { Stepper } from "../movies/Stepper";
 
 export interface FormValues {
   chain: string;
@@ -32,6 +34,28 @@ export const DEFAULTS: FormValues = {
   allowedAreaKinds: [],
   avoidPaired: false,
 };
+
+/** A film to look for at any chain. Each has its own ids, and its own spelling of the title. */
+export interface WantedFilm {
+  name: string;
+  titles: readonly string[];
+  movieKeys: readonly string[];
+}
+
+/** What a film page hands to the live search. */
+export interface SearchStart {
+  film: WantedFilm;
+  party: number;
+  date: string | null;
+}
+
+function findWanted(movies: readonly Movie[], chain: string, wanted: WantedFilm): Movie | undefined {
+  const titles = new Set(wanted.titles.map(normalizeTitle).filter(Boolean));
+  return (
+    movies.find((m) => wanted.movieKeys.includes(`${chain}:${m.id}`)) ??
+    movies.find((m) => titles.has(normalizeTitle(m.name)))
+  );
+}
 
 const CHAINS: { value: string; label: string }[] = [
   { value: "event", label: "Event Cinemas" },
@@ -64,11 +88,26 @@ interface Props {
   onChange: (v: FormValues) => void;
   onSubmit: () => void;
   loading: boolean;
+  /** Chosen again by itself whenever the movie list has it. */
+  film: WantedFilm | null;
+  onFilmChange: (film: WantedFilm | null) => void;
+  party: number;
+  onPartyChange: (party: number) => void;
   /** Reports a one-line crumb summary of the current search for the collapsed bar. */
   onSummary?: (summary: string) => void;
 }
 
-export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Props) {
+export function QueryForm({
+  values,
+  onChange,
+  onSubmit,
+  loading,
+  film,
+  onFilmChange,
+  party,
+  onPartyChange,
+  onSummary,
+}: Props) {
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
   const [cinemaError, setCinemaError] = useState<string | null>(null);
   const [cinemaFilter, setCinemaFilter] = useState("");
@@ -129,11 +168,11 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
     };
   }, [values.chain, selectedIds, values.date]);
 
-  // Drop the selected movie if it falls out of the available list (e.g. cinema/date change).
+  // A new list keeps the selected movie, else finds the wanted film in it.
   useEffect(() => {
-    if (values.movieId && movies.length > 0 && !movies.some((m) => m.id === values.movieId)) {
-      set("movieId", "");
-    }
+    if (movies.length === 0 || movies.some((m) => m.id === values.movieId)) return;
+    const found = (film && findWanted(movies, values.chain, film)?.id) ?? "";
+    if (found !== values.movieId) set("movieId", found);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movies]);
 
@@ -143,7 +182,7 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
 
   // Report a crumb summary upward whenever the selection resolves.
   useEffect(() => {
-    const movie = movieName(values.movieId);
+    const movie = movieName(values.movieId) || (film?.name ?? "");
     const cine =
       selectedIds.length === 0
         ? ""
@@ -153,7 +192,7 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
     const parts = [movie, chainLabelOf(values.chain), cine, values.date].filter(Boolean);
     onSummary?.(parts.join("  ·  "));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values.chain, values.movieId, values.cinemaIds, values.date, movies, cinemas]);
+  }, [values.chain, values.movieId, values.cinemaIds, values.date, movies, cinemas, film]);
 
   const switchChain = (chain: string) => {
     onChange({ ...values, chain, cinemaIds: "", movieId: "" });
@@ -173,6 +212,22 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
       ? values.allowedAreaKinds.filter((k) => k !== kind)
       : [...values.allowedAreaKinds, kind];
     set("allowedAreaKinds", next);
+  };
+
+  const pickMovie = (id: string) => {
+    const name = movieName(id);
+    onFilmChange(name ? { name, titles: [name], movieKeys: [`${values.chain}:${id}`] } : null);
+    set("movieId", id);
+  };
+
+  const moviePrompt = (): string => {
+    if (selectedIds.length === 0 || !values.date) {
+      if (!film) return "Pick cinemas and a date first";
+      return `${film.name} (pick a ${selectedIds.length > 0 ? "date" : values.date ? "cinema" : "cinema and date"})`;
+    }
+    if (moviesLoading) return "Loading movies…";
+    if (movies.length === 0) return "No movies playing - try another date/cinema";
+    return film && !findWanted(movies, values.chain, film) ? `Not listed there that day: ${film.name}` : "Pick a movie…";
   };
 
   const submit = (e: React.FormEvent) => {
@@ -212,6 +267,8 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
         <span>Date</span>
         <input type="date" value={values.date} onChange={(e) => set("date", e.target.value)} />
       </label>
+
+      <Stepper label="Party" value={party} onChange={onPartyChange} ariaLabelPrefix="Party" />
 
       <fieldset className="field fieldset cinemas span-2">
         <legend>Cinemas</legend>
@@ -264,18 +321,10 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
         <span>Movie</span>
         <select
           value={values.movieId}
-          onChange={(e) => set("movieId", e.target.value)}
+          onChange={(e) => pickMovie(e.target.value)}
           disabled={selectedIds.length === 0 || !values.date || moviesLoading}
         >
-          <option value="">
-            {selectedIds.length === 0 || !values.date
-              ? "Pick cinemas and a date first"
-              : moviesLoading
-                ? "Loading movies…"
-                : movies.length === 0
-                  ? "No movies playing - try another date/cinema"
-                  : "Pick a movie…"}
-          </option>
+          <option value="">{moviePrompt()}</option>
           {movies.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}

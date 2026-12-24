@@ -1,8 +1,8 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { AreaKind, ScoredSeatMap, Seat } from "../types";
 import { seatQuality } from "../format";
 import { bestSeats } from "../seatPick";
-import { OpenHelp } from "./HelpDialog";
+import { ApproximateNote } from "./ApproximateNote";
 
 interface Props {
   map: ScoredSeatMap;
@@ -56,7 +56,6 @@ function showPick(box: HTMLElement): void {
 }
 
 export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
-  const openHelp = useContext(OpenHelp);
   const highlightIds = useMemo(() => new Set(highlightSeatIds ?? []), [highlightSeatIds]);
 
   const scoreById = useMemo(() => {
@@ -130,16 +129,7 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
 
   return (
     <>
-      {approximate && (
-        <button
-          type="button"
-          className="chipbtn"
-          title="Hoyts doesn't publish seat coordinates; positions are inferred from order."
-          onClick={openHelp}
-        >
-          <span className="confidence-chip">Seat positions approximate ?</span>
-        </button>
-      )}
+      {approximate && <ApproximateNote />}
       <div className="screen" aria-hidden="true">
         SCREEN
       </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { sydneyNow } from "../format";
 import { useDebouncedValue } from "../useDebouncedValue";
 import {
+  carriedSort,
   carryChoices,
   choicesOf,
   EMPTY_LINK,
@@ -29,12 +30,17 @@ interface Entry {
   fromList?: boolean;
   /** Choices the site made for this film, not the reader. */
   bySite?: Partial<Choices>;
+  /** The live search, opened from a film and not from the film list. */
+  fromFilm?: boolean;
 }
 
 /** How a seat map shows: over the whole page, or beside the film's sessions. */
 export type MapPlace = "sheet" | "panel";
 
 const entry = (): Entry => (window.history.state as Entry | null) ?? {};
+
+/** Left out when empty: an entry that has it goes back to its own choices. */
+const madeBySite = (made: Partial<Choices>): Entry => (Object.keys(made).length > 0 ? { bySite: made } : {});
 
 function write(how: "pushState" | "replaceState", state: Entry, query: string): void {
   try {
@@ -45,9 +51,11 @@ function write(how: "pushState" | "replaceState", state: Entry, query: string): 
 }
 
 /** Opens a page of this site on top of the current one. */
-export function pushPage(query: string): void {
-  write("pushState", { up: 1 }, query);
+export function pushPage(query: string, fromFilm = false): void {
+  write("pushState", { up: 1, ...(fromFilm && { fromFilm }) }, query);
 }
+
+export const openedFromFilm = (): boolean => entry().fromFilm === true;
 
 /** Steps back to the page this one was opened from. False when there is none, as after opening a link. */
 export function stepUp(): boolean {
@@ -62,19 +70,24 @@ const readAddress = () => parseLink(window.location.search, sydneyNow().date);
 /**
  * Keeps the film view and the address in step. A film and a seat map each get a history entry.
  * Everything else rewrites the current one, so going back never replays a setting.
+ * `party` is one set on another page since this address was written.
  */
-export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
-  const [opened] = useState(readAddress);
+export function useLink(films: ReadonlyMap<string, TitleGroup> | null, party: number | null = null) {
+  const [opened] = useState(() => {
+    const { link: read, issues } = readAddress();
+    return { link: party === null ? read : { ...read, party }, issues };
+  });
   const [link, setLink] = useState<FilmLink>(opened.link);
   const [notices, setNotices] = useState<readonly string[]>(opened.issues);
   const [mapOpen, setMapOpen] = useState<MapPlace | null>(null);
   const bySite = useRef<Partial<Choices>>(entry().bySite ?? {});
-  /** The film last on screen, so opening it again keeps its sort and its Plan group. */
+  /** The film last on screen. The next one keeps its sort, and the same one its Plan group too. */
   const lastFilm = useRef<FilmLink | null>(null);
   /** True from asking the browser to step back off a closed map until it has. */
   const steppingBack = useRef(false);
   const [steps, setSteps] = useState(0);
   const shownFilm = useRef(link.film);
+  const shownCinema = useRef(link.cinema);
 
   // An empty list says nothing about any film, so the address stays as it was.
   const checked = films !== null && films.size > 0;
@@ -91,6 +104,7 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
 
   useEffect(() => {
     shownFilm.current = link.film;
+    shownCinema.current = link.cinema;
     if (link.film !== null) lastFilm.current = link;
   }, [link]);
 
@@ -116,6 +130,11 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
       } else if (entry().bySite) {
         setLink(target);
       } else {
+        const { up, fromList } = entry();
+        // The session is dropped below. Its film takes this entry, or closing the map would step back to the list.
+        if (fromList && !sameCinema(shownCinema.current, target.cinema)) {
+          write("replaceState", { ...(up && { up }) }, window.location.search);
+        }
         // The day and session belong to the cinema this film had when it was left.
         setLink((now) => ({
           ...target,
@@ -149,7 +168,7 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
     } else if (session !== null && (fromList ? mapOpen === "panel" : mapOpen && !map)) {
       // Also for a map opened by a link, so going back closes it before it leaves the site. Beside the
       // sessions, closing a map opened from the list leaves the film on screen, so it gets its own step too.
-      const kept = { bySite: bySite.current };
+      const kept = madeBySite(bySite.current);
       write("replaceState", { ...kept, ...(up && { up }) }, withoutMap);
       write("pushState", { ...kept, map: true, ...(up && { up: up + 1 }) }, query);
     }
@@ -160,7 +179,7 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
   const correct = useCallback((patch: Partial<FilmLink>, why: readonly string[]) => {
     if (patch.cinema !== undefined) bySite.current = { ...bySite.current, cinema: patch.cinema };
     // A session that has gone leaves its film on screen, not the list it was opened from.
-    if (patch.session === null && entry().fromList) write("replaceState", { up: entry().up, bySite: bySite.current }, window.location.search);
+    if (patch.session === null && entry().fromList) write("replaceState", { up: entry().up, ...madeBySite(bySite.current) }, window.location.search);
     setLink((now) => ({ ...now, ...patch }));
     setNotices((now) => [...new Set([...now, ...why])]);
   }, []);
@@ -173,8 +192,9 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
   const openFilm = useCallback(
     (name: string, at: Partial<FilmLink> = {}) => {
       settle();
-      const last = lastFilm.current?.film === name && !at.session ? lastFilm.current : EMPTY_LINK;
-      const { groupMode, dayCounts, sort } = last;
+      const last = lastFilm.current ?? EMPTY_LINK;
+      const { groupMode, dayCounts, sort } =
+        last.film === name && !at.session ? last : { ...EMPTY_LINK, sort: carriedSort(last) };
       const next: FilmLink = { ...EMPTY_LINK, groupMode, dayCounts, sort, ...choicesOf(link), ...at, film: name };
       const { cinema, party, minScore } = at;
       bySite.current = {
@@ -182,8 +202,7 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
         ...(party !== undefined && { party }),
         ...(minScore !== undefined && { minScore }),
       };
-      const made = Object.keys(bySite.current).length > 0 && { bySite: bySite.current };
-      write("pushState", { up: 1, ...made, ...(at.session && { map: true, fromList: true }) }, formatLink(next));
+      write("pushState", { up: 1, ...madeBySite(bySite.current), ...(at.session && { map: true, fromList: true }) }, formatLink(next));
       setLink(next);
       setNotices([]);
     },

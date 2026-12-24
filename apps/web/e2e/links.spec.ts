@@ -78,6 +78,8 @@ for (const [name, viewport] of [
       await within.getByRole("button", { name: "Copy link" }).click();
       await expect(within.getByRole("button", { name: "Copied" })).toBeVisible();
       const link = await page.evaluate(() => navigator.clipboard.readText());
+      // The times leave the page while the new party loads.
+      await expect(page.locator('[data-session][aria-pressed="true"]')).toHaveCount(1);
       const before = await view(page);
       expect(before.session).toBe(`${SECOND}-14`);
 

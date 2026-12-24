@@ -1,6 +1,8 @@
 import { useMemo, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { ApproximateNote } from "../components/ApproximateNote";
 import { chainLabel, DEFAULT_MIN_SCORE, relativeTimeAgo } from "../format";
-import { CinemaChoice, nameOf, refOf } from "./CinemaChoice";
+import { CinemaChoice, cinemasNamed, nameOf, refOf } from "./CinemaChoice";
 import { CinemaFilmList } from "./CinemaFilmList";
 import { cinemaFilms } from "./cinemaFilms";
 import { isCinema, type CinemaRef } from "./film";
@@ -104,6 +106,16 @@ export function MovieList({
   const placeName = place ? nameOf(place) : "this cinema";
   const together = party === 1 ? "for 1" : `for ${party} together`;
 
+  const named = cinemasNamed(cinemas, query).filter((c) => !isCinema(cinema, refOf(c)));
+  const pickNamed = (c: CatalogCinema): void => {
+    // The words named the cinema, so left in place they would hide its films.
+    flushSync(() => {
+      onQueryChange("");
+      onCinemaChange(refOf(c));
+    });
+    document.getElementById("at-cinema")?.focus({ preventScroll: true });
+  };
+
   const seeAll = (
     <button type="button" className="linkbtn" onClick={() => onCinemaChange(null)}>
       See all cinemas
@@ -180,6 +192,18 @@ export function MovieList({
         />
       </label>
 
+      {named.length > 0 && (
+        <ul className="cinemahits" aria-label="Cinemas with this name">
+          {named.map((c) => (
+            <li key={`${c.chain}:${c.id}`}>
+              <button type="button" className="btn btn--ghost" onClick={() => pickNamed(c)}>
+                See what is on at {nameOf(c)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="movielist__where">
         {cinemas.length > 0 && <CinemaChoice cinemas={cinemas} chosen={cinema} onChange={onCinemaChange} />}
         <div className="movielist__party">
@@ -196,7 +220,7 @@ export function MovieList({
       {cinema && (
         <section className="movielist__at" aria-labelledby="at-cinema" aria-busy={atCinema.status === "loading"}>
           <div>
-            <h2 id="at-cinema">On at {placeName}</h2>
+            <h2 id="at-cinema" tabIndex={-1}>On at {placeName}</h2>
             <p role="status">
               {atCinema.status === "loading"
                 ? `Checking seats ${together}…`
@@ -208,6 +232,7 @@ export function MovieList({
                 Use the usual {DEFAULT_MIN_SCORE}
               </button>
             )}
+            {options?.some((o) => o.geometryConfidence === "approximate") && <ApproximateNote />}
           </div>
           {cinemaPart()}
         </section>

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { HelpDialog, OpenHelp } from "./components/HelpDialog";
-import { QueryForm, DEFAULTS, type FormValues } from "./components/QueryForm";
+import { QueryForm, DEFAULTS, type FormValues, type SearchStart, type WantedFilm } from "./components/QueryForm";
 import { SessionCard } from "./components/SessionCard";
 import { SeatMapView } from "./components/SeatMapView";
 import { SiteFooter } from "./components/SiteFooter";
 import { StickyBook } from "./components/StickyBook";
 import { MovieFirstView } from "./movies/MovieFirstView";
-import { pushPage, SEARCH_VIEW, stepUp } from "./movies/useLink";
+import { openedFromFilm, pushPage, SEARCH_VIEW, stepUp } from "./movies/useLink";
 import { fetchBest, fetchSeatMap, type ScoringParams } from "./api";
 import type { BestResponse, ScoredSeatMap, Session } from "./types";
-import { chainLabel, formatLabel, formatTime, largeFormatOnly, withinWindow } from "./format";
+import { pickFor, pickLabel } from "./seatPick";
+import { chainLabel, DEFAULT_MIN_SCORE, formatLabel, formatTime, largeFormatOnly, withinWindow } from "./format";
 
 function scoringOf(v: FormValues): ScoringParams {
   return {
@@ -29,6 +30,15 @@ const modeInAddress = (): Mode => (window.location.search === SEARCH_VIEW ? "sea
 export function App() {
   const [mode, setMode] = useState<Mode>(modeInAddress);
   const [values, setValues] = useState<FormValues>(DEFAULTS);
+  const [film, setFilm] = useState<WantedFilm | null>(null);
+  const [party, setParty] = useState(1);
+  /** The party for the film pages, where a day in Plan group can have its own. null until one is known. */
+  const [filmsParty, setFilmsParty] = useState<number | null>(null);
+  const keepParty = useCallback((forFilms: number, shown: number) => {
+    setFilmsParty(forFilms);
+    setParty(shown);
+  }, []);
+  const [fromFilm, setFromFilm] = useState(openedFromFilm);
   const [result, setResult] = useState<BestResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,8 +116,11 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, visibleSessions, selectedId, lastScoring]);
 
-  const runSearch = async () => {
-    setLoading(true);
+  // Only the latest search commits, so one left running cannot answer for the next film.
+  const searchRef = useRef(0);
+  const clearResult = (): void => {
+    searchRef.current++;
+    setLoading(false);
     setError(null);
     setResult(null);
     seatReqRef.current++; // abandon any in-flight seat fetch from the prior result
@@ -115,6 +128,12 @@ export function App() {
     setSeatMap(null);
     setSeatError(null);
     setSeatLoading(false);
+  };
+
+  const runSearch = async () => {
+    clearResult();
+    const token = searchRef.current;
+    setLoading(true);
     const scoring = scoringOf(values);
     setLastScoring(scoring);
     setLastTopN(values.topN);
@@ -127,6 +146,7 @@ export function App() {
         topN: values.topN,
         ...scoring,
       });
+      if (searchRef.current !== token) return;
       // Reset selection + seat state so the reconciliation effect is the sole
       // auto-select path. It derives the first visible session from the CURRENT
       // filters (largeOnly/time window), avoiding a stale-closure mis-select and
@@ -137,20 +157,30 @@ export function App() {
       setResult(res);
       setRefineOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (searchRef.current === token) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (searchRef.current === token) setLoading(false);
     }
   };
 
   const searchHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const showSearch = (): void => {
-    flushSync(() => setMode("search"));
+    flushSync(() => {
+      setFromFilm(openedFromFilm());
+      setMode("search");
+    });
     document.documentElement.scrollTop = 0;
     searchHeadingRef.current?.focus({ preventScroll: true });
   };
-  const openSearch = (): void => {
-    pushPage(SEARCH_VIEW);
+  const openSearch = (start?: SearchStart): void => {
+    pushPage(SEARCH_VIEW, start !== undefined);
+    if (start) {
+      clearResult();
+      setRefineOpen(true);
+      setFilm(start.film);
+      setParty(start.party);
+      setValues((v) => ({ ...v, movieId: "", date: start.date ?? v.date }));
+    }
     showSearch();
   };
   const openFilms = (): void => {
@@ -168,6 +198,11 @@ export function App() {
   const openHelp = useCallback(() => setHelpOpen(true), []);
 
   const sel = selectedRanked?.session;
+  const pick = useMemo(
+    () => (seatMap && party > 1 ? pickFor(seatMap.scored, party, DEFAULT_MIN_SCORE) : null),
+    [seatMap, party],
+  );
+  const pickIds = useMemo(() => pick?.seats.map((s) => s.id), [pick]);
 
   return (
     <OpenHelp.Provider value={openHelp}>
@@ -184,13 +219,13 @@ export function App() {
         </button>
       </header>
 
-      {mode === "films" && <MovieFirstView onSearchLive={openSearch} />}
+      {mode === "films" && <MovieFirstView onSearchLive={openSearch} party={filmsParty} onParty={keepParty} />}
 
       {mode === "search" && (
         <>
       <div className="movieforward__head searchhead">
         <button type="button" className="btn btn--ghost" onClick={openFilms}>
-          ← Films
+          {fromFilm ? "← Back to film" : "← Films"}
         </button>
         <h2 className="movieforward__title" tabIndex={-1} ref={searchHeadingRef}>
           Search another cinema
@@ -211,6 +246,10 @@ export function App() {
           onChange={setValues}
           onSubmit={runSearch}
           loading={loading}
+          film={film}
+          onFilmChange={setFilm}
+          party={party}
+          onPartyChange={(n) => keepParty(n, n)}
           onSummary={setSummary}
         />
         <label className="field field--check">
@@ -250,7 +289,7 @@ export function App() {
               <h2>
                 {visibleSessions.length} session{visibleSessions.length === 1 ? "" : "s"}
               </h2>
-              <span className="sub">best seat, ranked</span>
+              <span className="sub">{party > 1 ? "best single seat, ranked" : "best seat, ranked"}</span>
             </div>
             {visibleSessions.length === 0 ? (
               <p className="hint">
@@ -280,6 +319,7 @@ export function App() {
               <>
                 <div className="hero__head">
                   <h3 className="hero__title">
+                    {sel.movieName && <span className="hero__film">{sel.movieName}</span>}{" "}
                     {formatTime(sel.startTime)} · {formatLabel(sel.format)}
                     <small>
                       {sel.cinemaName || sel.cinemaId}
@@ -298,7 +338,14 @@ export function App() {
                 </div>
                 {seatLoading && <p className="hero__msg hint">Loading seat map…</p>}
                 {seatError && <p className="hero__msg hint hint--warn">Seat map failed: {seatError}</p>}
-                {seatMap && !seatLoading && <SeatMapView map={seatMap} topN={lastTopN} />}
+                {seatMap && !seatLoading && party > 1 && (
+                  <p className="optionseatmap__pick" role="status">
+                    {pickLabel(seatMap.scored, pick, party, DEFAULT_MIN_SCORE)}
+                  </p>
+                )}
+                {seatMap && !seatLoading && (
+                  <SeatMapView map={seatMap} topN={party > 1 ? 0 : lastTopN} highlightSeatIds={pickIds} />
+                )}
               </>
             ) : (
               <div className="empty">Pick a session to see its seat map.</div>
@@ -312,6 +359,7 @@ export function App() {
           bookingUrl={sel.bookingUrl}
           label={
             <>
+              {sel.movieName && <span className="stickybook__film">{sel.movieName}</span>}
               Best seat <b>{selectedRanked?.bestScore}</b> · {formatTime(sel.startTime)}
             </>
           }
