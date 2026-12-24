@@ -130,7 +130,7 @@ keep_hand_built() {
   for service in api web; do
     id=$(compose ps -q "$service")
     [ -n "$id" ] || continue
-    docker tag "$(docker inspect --format '{{.Image}}' "$id")" "$IMAGE-$service:local" ||
+    docker tag "$(docker inspect --format '{{.Image}}' "$id")" "$IMAGE-$service:local-$project" ||
       stop_unchanged "the running $service image could not be kept"
   done
 }

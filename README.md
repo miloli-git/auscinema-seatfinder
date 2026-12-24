@@ -11,6 +11,8 @@ Event, Hoyts, Reading and Village in Australia, then sends you to the cinema's o
 
 ![A seat map from the live site, with every free seat shaded from poor to best and the five best picks outlined](docs/images/seat-map.png)
 
+- On the live site, the film search covers seven Sydney cinemas from Event, Hoyts and Reading. Village
+  is available only through the search of a single cinema.
 - Every free seat gets a score from 0 to 100, based on how central it is and how far back.
   [How scoring works](docs/scoring.md).
 - Pick a film and compare sessions by best seats, best screen, soonest, or most of your group together.

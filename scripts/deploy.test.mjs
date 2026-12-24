@@ -33,8 +33,12 @@ for (const tool of ["ssh", "docker", "sleep"]) {
 const folders = [];
 after(() => folders.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
+const [, IMAGE_TAG] = readFileSync(join(SCRIPTS, "../deploy/docker-compose.yml"), "utf8").match(
+  /seatfinder-api:(\$\{SEATFINDER_VERSION.*\})"/,
+);
+
 /** A server with a checkout at `main`, running hand-built images, and tags to deploy. */
-function server() {
+function server({ project = "deploy" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sf-deploy-"));
   folders.push(dir);
   const [origin, checkout, state] = ["origin", "checkout", "state"].map((name) => join(dir, name));
@@ -43,7 +47,7 @@ function server() {
       cwd,
       encoding: "utf8",
     }).trim();
-  const release = (version, { compose = "image: x:${SEATFINDER_VERSION:-local}", tag = `v${version}` } = {}) => {
+  const release = (version, { compose = `image: x:${IMAGE_TAG}`, tag = `v${version}` } = {}) => {
     writeFileSync(join(origin, "package.json"), `{\n  "version": "${version}"\n}\n`);
     writeFileSync(join(origin, "deploy/docker-compose.yml"), `${compose}\n`);
     git(origin, "add", "-A");
@@ -86,6 +90,7 @@ function server() {
     onServer: (command) => {
       const run = bash(`cd "${posix(join(checkout, "deploy"))}" && ${command}`, {
         FAKE_STATE: posix(state),
+        FAKE_PROJECT: project,
         SEATFINDER_VERSION: "",
       });
       assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -97,7 +102,8 @@ function server() {
         SEATFINDER_HOST: HOST,
         SEATFINDER_PATH: posix(checkout),
         SEATFINDER_HEALTH_TIMEOUT: "1",
-        SEATFINDER_PROJECT: "",
+        SEATFINDER_PROJECT: project === "deploy" ? "" : project,
+        FAKE_PROJECT: project,
       });
       return { status: run.status, out: run.stdout + run.stderr };
     },
@@ -208,13 +214,47 @@ for (const pulled of [false, true]) {
     const { status, out } = s.deploy("1.2.0");
     assert.equal(status, 1, out);
     s.onServer(out.match(/^ {2}(ssh .*)$/m)[1]);
-    const local = [`${IMAGE}-api:local`, `${IMAGE}-api:local`, `${IMAGE}-web:local`];
+    const local = imagesOf("local-deploy");
     assert.deepEqual(s.running(), pulled ? local : ["deploy-api", "deploy-refresh", "deploy-web"]);
-    if (pulled) assert.match(s.log("docker.log"), /^tag deploy-api \S+-api:local$/m);
+    if (pulled) assert.match(s.log("docker.log"), /^tag deploy-api \S+-api:local-deploy$/m);
     s.onServer("docker compose -p deploy up -d");
     assert.deepEqual(s.running(), pulled ? local : ["deploy-api", "deploy-refresh", "deploy-web"]);
   });
 }
+
+test("the way back works for a second project and leaves the first one's images alone", () => {
+  const s = server({ project: "sf-other" });
+  s.pull("v1.1.0");
+  s.flag("broken-api-1.2.0");
+  const { status, out } = s.deploy("1.2.0");
+  assert.equal(status, 1, out);
+  s.onServer(out.match(/^ {2}(ssh .*)$/m)[1]);
+  assert.deepEqual(s.running(), imagesOf("local-sf-other"));
+  assert.doesNotMatch(s.log("images"), /:local(-deploy)?$/m);
+});
+
+test("fails when a container answers but is not in state running", () => {
+  const s = server();
+  s.deploy("1.1.0");
+  s.flag("stuck-refresh-1.2.0");
+  const { status, out } = s.deploy("1.2.0");
+  assert.equal(status, 1, out);
+  assert.match(out, /1\.2\.0 is not healthy/);
+});
+
+test("a deploy that stopped half way does not become the way back to hand-built images", () => {
+  const s = server();
+  const byHand = s.head();
+  s.flag("fail-up");
+  assert.equal(s.deploy("1.1.0").status, 1);
+  // The checkout has moved to the tag, but the hand-built images still run.
+  assert.equal(s.head(), s.commitOf("v1.1.0"));
+  assert.deepEqual(s.running(), ["deploy-api", "deploy-refresh", "deploy-web"]);
+  const { status, out } = s.deploy("1.2.0");
+  assert.equal(status, 1, out);
+  assert.equal(s.file("deploy/.deployed"), `commit:${byHand}\n`);
+  assert.match(out, new RegExp(`git checkout --detach ${byHand} `));
+});
 
 test("fails when the API cannot read its database", () => {
   const s = server();

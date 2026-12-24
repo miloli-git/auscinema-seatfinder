@@ -16,8 +16,9 @@ name: deploy
 
 # One image and one version for every service that runs the shared code. Set SEATFINDER_VERSION to a
 # release to use the published images, or leave it out and add --build to build this checkout.
+# The project name in the default keeps two stacks on one server off each other's builds.
 x-api-image: &api-image
-  image: "ghcr.io/miloli-git/auscinema-seatfinder-api:${SEATFINDER_VERSION:-local}"
+  image: "ghcr.io/miloli-git/auscinema-seatfinder-api:${SEATFINDER_VERSION:-local-${COMPOSE_PROJECT_NAME}}"
   build:
     context: ..
     dockerfile: deploy/api.Dockerfile
@@ -66,7 +67,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: "ghcr.io/miloli-git/auscinema-seatfinder-web:${SEATFINDER_VERSION:-local}"
+    image: "ghcr.io/miloli-git/auscinema-seatfinder-web:${SEATFINDER_VERSION:-local-${COMPOSE_PROJECT_NAME}}"
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile

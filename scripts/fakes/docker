@@ -19,7 +19,10 @@ image_of() { # the image Compose would pick: the override file first, then the c
   if [ -e "$deploy_dir/docker-compose.override.yml" ]; then
     sed -n "/^  $1:/,/image:/s/.*image: //p" "$deploy_dir/docker-compose.override.yml"
   elif grep -q SEATFINDER_VERSION "$deploy_dir/docker-compose.yml"; then
-    echo "$image-$kind:${SEATFINDER_VERSION:-local}"
+    # The tag expression from the real compose file, which the test copies in.
+    local tag
+    tag=$(sed -n 's/^image: x:\(\${SEATFINDER_VERSION.*}\)$/\1/p' "$deploy_dir/docker-compose.yml")
+    eval "echo \"$image-$kind:$tag\""
   else
     echo "deploy-$1"
   fi
@@ -31,6 +34,7 @@ start_all() {
 state_of() {
   local version started=0
   version=$(sed 's/.*://' "containers/$1")
+  if [ -e "stuck-$1-$version" ]; then echo "$1 restarting 0"; return; fi
   # A crashing container is up at every look, but with a new start time.
   if [ -e "crashing-$1-$version" ]; then
     echo x >>"starts-$1"
@@ -47,7 +51,8 @@ start() {
 }
 
 if [ "$1" = compose ]; then
-  [ "$2 $3" = "-p deploy" ] || { echo "wrong project: $all" >&2; exit 97; }
+  [ "$2 $3" = "-p ${FAKE_PROJECT:-deploy}" ] || { echo "wrong project: $all" >&2; exit 97; }
+  COMPOSE_PROJECT_NAME=$3
   shift 3
 fi
 case "$*" in
@@ -71,7 +76,10 @@ case "$*" in
     echo "$5" >>images ;;
   "up -d --no-recreate db") ;;
   "run --rm -T --no-deps migrate") if [ -e fail-migrate ]; then exit 1; fi ;;
-  "up -d --no-deps --no-build --pull never api refresh web" | "up -d --no-deps --no-build api refresh web" | "up -d") start_all ;;
+  "up -d --no-deps --no-build --pull never api refresh web")
+    if [ -e fail-up ]; then exit 1; fi
+    start_all ;;
+  "up -d --no-deps --no-build api refresh web" | "up -d") start_all ;;
   "exec -T web wget -qO- http://127.0.0.1:8080/healthz") echo "{\"ok\":true,\"version\":\"$(reported api)\"}" ;;
   "exec -T web wget -qO- http://127.0.0.1:8080/") echo "<meta name=\"version\" content=\"$(reported web)\" />" ;;
   "exec -T web wget -qO /dev/null http://127.0.0.1:8080/catalog") if [ -e broken-catalog ]; then exit 1; fi ;;

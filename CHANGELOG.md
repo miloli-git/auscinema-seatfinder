@@ -37,7 +37,11 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Security
 - Updated server packages with known vulnerabilities.
-- Visitor addresses, used for the rate limit, are accepted only from a proxy on a private network.
+- The request limit counts each visitor separately, so one busy visitor no longer uses up everyone's
+  allowance. Visitor addresses are accepted only from a proxy on a private network.
+- Pages can no longer be shown inside another site's frame, and browsers get stricter security headers.
+  A content security policy is being tried out: it reports problems and blocks nothing yet.
+- Security problems can be reported privately through the repository's Security tab.
 
 ## [1.0.0] — 2026-07-06
 

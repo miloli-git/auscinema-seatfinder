@@ -9,9 +9,13 @@ Booking is always handed off to the cinema's own site, so this never handles pay
 ```bash
 cd deploy
 cp .env.example .env
-# set POSTGRES_PASSWORD, then:
+# fill in POSTGRES_PASSWORD and BASIC_AUTH_HASH, then:
 docker compose up -d --build
 ```
+
+Compose refuses to start while either is empty. `POSTGRES_PASSWORD` can be any password of letters and
+numbers. `BASIC_AUTH_HASH` can be any word, such as `unused`, until you turn on an
+[access gate](#access-gate-open-now-proxy-auth-later).
 
 Open `http://localhost:8080` (or whatever `SITE_ADDRESS` / `WEB_PORT` you set).
 

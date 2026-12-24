@@ -52,5 +52,5 @@ test("the Dockerfiles use the Node version in package.json", () => {
 test("the deploy script and compose file name the same images", () => {
   const image = read("scripts/deploy.sh").match(/^IMAGE=(\S+)$/m)[1];
   const compose = read("deploy/docker-compose.yml");
-  for (const service of ["api", "web"]) assert.ok(compose.includes(`"${image}-${service}:\${SEATFINDER_VERSION:-local}"`));
+  for (const service of ["api", "web"]) assert.ok(compose.includes(`"${image}-${service}:\${SEATFINDER_VERSION:-local-\${COMPOSE_PROJECT_NAME}}"`));
 });

@@ -27,7 +27,7 @@ const RULES = [
 ];
 
 // Owned by another change. Each entry excuses one hit; delete it once the text is gone.
-const KNOWN = [{ file: "deploy/README.md", rule: "server path" }];
+const KNOWN = [];
 
 export function findPrivate(file, text) {
   const hits = [];
