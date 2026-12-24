@@ -5,6 +5,10 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.1.0-rc.1] - 2026-12-24
+
+A pre-release of 1.1.0, to test it before the full release.
+
 ### Added
 - **Book on a phone.** The Book button stays at the bottom of the screen in Movies and Seats
   together, and names the session it books.
@@ -85,5 +89,6 @@ The Odyssey at IMAX Sydney.
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.0.0...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.1.0-rc.1...main
+[1.1.0-rc.1]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.0.0...v1.1.0-rc.1
 [1.0.0]: https://github.com/miloli-git/auscinema-seatfinder/releases/tag/v1.0.0

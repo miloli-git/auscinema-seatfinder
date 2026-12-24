@@ -71,6 +71,8 @@ non-zero and prints the command that goes back.
 - Old images stay on the server so that going back is quick. Remove one with `docker image rm`.
 - `SEATFINDER_PROJECT` sets another Compose project name, for a rehearsal next to the live site. Give
   that clone its own `WEB_PORT`. The rehearsal's `refresh` calls the real cinema chains.
+  In that clone, every `docker compose` command you type by hand needs `-p <project>`, because the
+  compose file fixes the project name to the live one.
 
 ## Publishing a release
 
