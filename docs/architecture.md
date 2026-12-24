@@ -117,6 +117,10 @@ Notes:
   and `minScore` stay tunable at query time without re-fetching. `watch.min_score` is a query-time
   knob, **not** a storage filter. Sold/aisle seats are absent, so a column gap reads as an
   adjacency break.
+- **Rare seats are worked out per request.** `/catalog` also lists up to five sessions that still have a good
+  pair when few like them do (same film, cinema, format and week). The three limits are `RARE_LIMITS` in
+  `packages/api/src/rare.ts`. Seats past their refresh limit, or scored by an older formula, are never
+  called rare, and count against calling the sessions like them rare.
 - **Hoyts adjacency is approximate.** Hoyts exposes no metric coordinates; `col` is array-order
   index, so contiguity is index-order, not measured — labelled in results.
 - **The list is cached and the seat map is live.** Opening a time calls `/seatmap` once, and the page

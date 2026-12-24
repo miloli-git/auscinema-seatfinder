@@ -1104,6 +1104,75 @@ input[type="checkbox"] {
   color: var(--on-dark);
 }
 
+/* Rare seats: one sideways row, short enough that the first posters stay on a phone's first screen. */
+.rareseats {
+  display: grid;
+  gap: var(--sp-2);
+}
+.rareseats__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.rareseats__head h2 {
+  margin: 0;
+  font-family: var(--geo);
+  font-size: var(--t-base);
+  white-space: nowrap;
+}
+.rareseats__head p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-xs);
+}
+.rareseats__row {
+  list-style: none;
+  /* Room for the focus ring, which the scrolling box would cut off. */
+  margin: 0 -3px;
+  padding: 3px;
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+}
+.rareseats__row li {
+  flex: none;
+  display: flex;
+}
+.rarecard {
+  width: 216px;
+  min-height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-2) var(--sp-3);
+  font: inherit;
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  text-align: left;
+  color: var(--ink-2);
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.rarecard:hover {
+  border-color: var(--line-2);
+}
+.rarecard > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rarecard__title {
+  font-family: var(--geo);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+.rarecard strong {
+  color: var(--ink);
+}
+
 /* Poster cards: four columns on desktop, two below that. */
 .movielist__grid {
   list-style: none;
