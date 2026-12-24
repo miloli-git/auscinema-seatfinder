@@ -62,6 +62,18 @@ describe("the rare seats rule", () => {
     assert.deepEqual(idsOf(many("a", 10, { freeSeats: 50 }), { a0: 90 }), ["a0"]);
   });
 
+  test("a near-empty session among busy ones is not listed, but its pair is counted", () => {
+    const busy = many("a", 9, { totalSeats: 400, freeSeats: 8 });
+    const own = (freeSeats: number) => input("own", { totalSeats: 400, freeSeats });
+    assert.deepEqual(idsOf([...busy, own(396)], { own: 90 }), []);
+    assert.deepEqual(idsOf([...busy, own(321)], { own: 90 }), []);
+    assert.deepEqual(idsOf([...busy, own(320)], { own: 90 }), ["own"]);
+    assert.deepEqual(
+      rareOf([...busy, own(396)], { own: 90, a0: 80 }).map((s) => [s.sessionId, s.withPair, s.outOf]),
+      [["a0", 2, 10]],
+    );
+  });
+
   test("another film, cinema, format or week is not a session like it", () => {
     for (const other of [{ movieId: "2" }, { cinemaId: "7" }, { format: "" }, { chain: "hoyts" }, { date: day(7) }]) {
       assert.deepEqual(idsOf([...many("a", 4), ...many("b", 4, other)], { a0: 90 }), [], JSON.stringify(other));
@@ -184,7 +196,7 @@ describe("rare seats in /catalog", { skip: databaseUrl ? false : "DATABASE_URL i
     await adminPool?.end();
   });
 
-  test("a good pair at a busy session is listed with its count, its time and the poorer seat's score", async () => {
+  test("a good pair that sessions like it lack is listed with its count, its time and the poorer seat's score", async () => {
     await storeLikeIt(3);
     await store({ id: "full" });
     await store({ id: "pair", plain: 5, good: PAIR });
@@ -210,6 +222,14 @@ describe("rare seats in /catalog", { skip: databaseUrl ? false : "DATABASE_URL i
     await storeLikeIt(9, 90);
     await store({ id: "pair", plain: 88, good: PAIR });
     assert.deepEqual(await rareFromCatalog(), []);
+  });
+
+  test("a near-empty session among busy ones is never listed", async () => {
+    await storeLikeIt(9);
+    await store({ id: "pair", plain: 88, good: PAIR });
+    assert.deepEqual(await rareFromCatalog(), []);
+    await pool!.query("DELETE FROM session_seats WHERE session_id = 'pair' AND score < 74 AND col >= 100");
+    assert.deepEqual((await rareFromCatalog()).map((s) => [s.sessionId, s.withPair, s.outOf]), [["pair", 1, 10]]);
   });
 
   test("two good seats make a pair only side by side, in one row and one area", async () => {

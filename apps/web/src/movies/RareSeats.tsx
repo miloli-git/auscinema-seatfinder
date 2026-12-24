@@ -14,7 +14,7 @@ interface Props {
   onSelect: (film: TitleGroup, session: RareSession) => void;
 }
 
-/** Good pairs left at busy sessions, or nothing at all when there are none. */
+/** Sessions with a good pair that few like them have, or nothing at all when there are none. */
 export function RareSeats({ sessions, films, cinemas, onSelect }: Props) {
   const cards = sessions.flatMap((s) => {
     const film = films.find((g) => g.entries.some((e) => e.movieKey === s.movieKey));
@@ -30,7 +30,7 @@ export function RareSeats({ sessions, films, cinemas, onSelect }: Props) {
     <section className="rareseats" aria-labelledby="rareseats-title">
       <div className="rareseats__head">
         <h2 id="rareseats-title">Rare seats</h2>
-        <p>Good pairs left at busy sessions</p>
+        <p>Few sessions like these have a good pair</p>
       </div>
       <ul className="rareseats__row">
         {cards.map(({ film, s }) => (

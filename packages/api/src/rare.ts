@@ -6,7 +6,7 @@ import { DEFAULT_MIN_SCORE, findAdjacentBlocks, SCORE_VERSION, type BlockSeat } 
 import { leadDaysFrom } from "./availability.js";
 import type { Pool } from "./db.js";
 
-/** The rule, over sessions of one film at one cinema in one format and week. All three must hold. */
+/** The rule, over sessions of one film at one cinema in one format and week. All four must hold. */
 export const RARE_LIMITS = {
   /** Fewer sessions than this say nothing about what is usual. */
   minSessions: 5,
@@ -15,6 +15,9 @@ export const RARE_LIMITS = {
   /** On average at least this share of their seats is taken. Without it, a near-empty room whose shape has
    *  few good seats would pass. */
   minShareTaken: 0.5,
+  /** At least this share of the session's own seats is taken. The average alone lets one near-empty session
+   *  through when the others are full. */
+  minOwnShareTaken: 0.2,
 };
 
 const PAIR = 2;
@@ -96,7 +99,8 @@ export function pickRare(groups: readonly Group[], pairScore: ReadonlyMap<string
     const good = current.filter((s) => pairScore.has(s.id));
     // A session that cannot be judged may well have a pair, so it counts against calling the others rare.
     if ((good.length + unknown) / (current.length + unknown) > RARE_LIMITS.maxShareWithPair) return [];
-    return good.map((s) => ({
+    // A near-empty session is not listed, but its pair still counts in "3 of 29".
+    return good.filter((s) => shareTaken(s) >= RARE_LIMITS.minOwnShareTaken).map((s) => ({
       chain: s.chain,
       movieKey: `${s.chain}:${s.movieId}`,
       cinemaId: s.cinemaId,
