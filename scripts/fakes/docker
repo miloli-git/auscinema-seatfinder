@@ -31,10 +31,10 @@ case "$*" in
   "pull -q "*)
     if [ -e refuse-pull ]; then echo "denied" >&2; exit 1; fi
     echo "$3" | tee -a images ;;
-  "build -q -f deploy/"*)
+  "build -f deploy/"*)
     if [ -e fail-build ]; then exit 1; fi
-    tar -t | grep -xF "$4" >/dev/null
-    echo "$6" >>images ;;
+    tar -t | grep -xF "$3" >/dev/null
+    echo "$5" >>images ;;
   "up -d --no-recreate db") ;;
   "run --rm -T --no-deps migrate") if [ -e fail-migrate ]; then exit 1; fi ;;
   "up -d --no-deps --no-build --pull never api refresh web")

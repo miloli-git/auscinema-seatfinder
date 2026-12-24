@@ -105,7 +105,7 @@ print_rollback() {
     [ "$project" = deploy ] || settings+=$(printf ' SEATFINDER_PROJECT=%q' "$project")
     echo "  $settings bash scripts/deploy.sh $target" >&2
   else
-    printf '  ssh %q %q\n' "$host" "cd $(printf %q "$path") && git checkout --detach ${target#commit:} && cd deploy && docker compose -p $project up -d --no-deps --no-build api refresh web" >&2
+    printf "  ssh %q '%s'\n" "$host" "cd $(printf %q "$path") && git checkout --detach ${target#commit:} && cd deploy && docker compose -p $project up -d --no-deps --no-build api refresh web" >&2
   fi
 }
 
@@ -117,7 +117,7 @@ get_image() {
     say "pulled $name"
   else
     say "could not pull $name, building it from $tag"
-    git archive "$tag" | docker build -q -f "deploy/$1.Dockerfile" -t "$name" \
+    git archive "$tag" | docker build -f "deploy/$1.Dockerfile" -t "$name" \
       --label "org.opencontainers.image.version=$version" \
       --label "org.opencontainers.image.revision=$(git rev-parse "$tag^{commit}")" -
   fi
@@ -153,9 +153,12 @@ main() {
   # The compose file and schema come from the same tag. Git refuses if a tracked file was edited here.
   git checkout -q --detach "$tag" || stop_unchanged "the checkout could not move to $tag"
   export SEATFINDER_VERSION=$version
+  say "applying the schema"
 
   # --no-recreate and --no-deps keep the database container, and so the cache, out of every deploy.
-  if ! { compose up -d --no-recreate db && compose run --rm -T --no-deps migrate; }; then
+  local schema_log
+  if ! schema_log=$({ compose up -d --no-recreate db && compose run --rm -T --no-deps migrate; } 2>&1); then
+    echo "$schema_log" >&2
     git checkout -q "$before"
     stop_unchanged "the schema step failed"
   fi
