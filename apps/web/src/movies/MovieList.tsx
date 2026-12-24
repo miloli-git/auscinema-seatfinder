@@ -3,14 +3,17 @@ import { chainLabel } from "../format";
 import { groupTitles, matchesSearch, type TitleGroup } from "./grouping";
 import { blockTextColor, blockTokenFor } from "./palette";
 import { displayMovieTitle } from "./present";
+import { RareSeats } from "./RareSeats";
 import { sortGroups, type SortMode } from "./sort";
-import type { CatalogCinema, CatalogTitle } from "./types";
+import type { CatalogCinema, CatalogTitle, RareSession } from "./types";
 
 interface Props {
   titles: CatalogTitle[];
   /** The cinemas the cache covers. */
   cinemas: CatalogCinema[];
+  rare: RareSession[];
   onSelect: (film: TitleGroup) => void;
+  onSelectRare: (film: TitleGroup, session: RareSession) => void;
   onSearchLive: () => void;
 }
 
@@ -52,7 +55,7 @@ function PosterArt({ url, alt }: { url: string | null; alt: string }) {
  * line. No poster in cache -> the colour block fills the whole card (placeholder spirit of the
  * brief's gradient/duotone note, without inventing fake artwork).
  */
-export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
+export function MovieList({ titles, cinemas, rare, onSelect, onSelectRare, onSearchLive }: Props) {
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("sessions");
   const groups = useMemo(() => groupTitles(titles), [titles]);
@@ -81,6 +84,8 @@ export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
           Search another cinema
         </button>
       </p>
+
+      {query.trim() === "" && <RareSeats sessions={rare} films={groups} cinemas={cinemas} onSelect={onSelectRare} />}
 
       {titles.length > 0 && (
         <div className="movielist__sort" role="group" aria-label="Sort films">

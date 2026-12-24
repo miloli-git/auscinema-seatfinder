@@ -3,9 +3,11 @@ import { DEFAULT_MIN_SCORE } from "../format";
 import { fetchFilmCatalog, type FilmCatalog } from "./api";
 import { FilmScreen } from "./FilmScreen";
 import { groupTitles, type TitleGroup } from "./grouping";
-import { nameFilms } from "./link";
+import { nameFilms, type FilmLink } from "./link";
 import { LinkNotice } from "./LinkNotice";
 import { MovieList } from "./MovieList";
+import { PAIR } from "./RareSeats";
+import type { RareSession } from "./types";
 import { useLink } from "./useLink";
 
 type CatalogState =
@@ -60,15 +62,30 @@ export function MovieFirstView({ onSearchLive }: Props) {
   }
   const film = link.film === null ? undefined : state.films.get(link.film);
   if (!film) {
-    const { titles, cinemas } = state.catalog;
-    const select = (chosen: TitleGroup): void => {
+    const { titles, cinemas, rare } = state.catalog;
+    const select = (chosen: TitleGroup, at?: Partial<FilmLink>): void => {
       const name = [...state.films].find(([, g]) => g.key === chosen.key)?.[0];
-      if (name !== undefined) openFilm(name);
+      if (name !== undefined) openFilm(name, at);
     };
+    // The card promises a good pair, so the map opens for two at the usual minimum score.
+    const selectRare = (chosen: TitleGroup, s: RareSession): void =>
+      select(chosen, {
+        day: s.date,
+        party: PAIR,
+        minScore: null,
+        session: { chain: s.chain, sessionId: s.sessionId },
+      });
     return (
       <>
         <LinkNotice notices={notices} />
-        <MovieList titles={titles} cinemas={cinemas} onSelect={select} onSearchLive={onSearchLive} />
+        <MovieList
+          titles={titles}
+          cinemas={cinemas}
+          rare={rare}
+          onSelect={select}
+          onSelectRare={selectRare}
+          onSearchLive={onSearchLive}
+        />
       </>
     );
   }

@@ -17,7 +17,7 @@ const TITLES: CatalogTitle[] = [
 
 function renderList(titles: CatalogTitle[]) {
   const onSelect = vi.fn();
-  render(<MovieList titles={titles} cinemas={[]} onSelect={onSelect} onSearchLive={vi.fn()} />);
+  render(<MovieList titles={titles} cinemas={[]} rare={[]} onSelect={onSelect} onSelectRare={vi.fn()} onSearchLive={vi.fn()} />);
   return onSelect;
 }
 
@@ -37,15 +37,15 @@ describe("MovieList", () => {
     ];
     const onSearchLive = vi.fn();
     const { rerender } = render(
-      <MovieList titles={TITLES} cinemas={cinemas} onSelect={vi.fn()} onSearchLive={onSearchLive} />,
+      <MovieList titles={TITLES} cinemas={cinemas} rare={[]} onSelect={vi.fn()} onSelectRare={vi.fn()} onSearchLive={onSearchLive} />,
     );
     expect(screen.getByText(/Covers Event Cinemas: George Street, Parramatta\. Hoyts: Broadway\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Search another cinema" }));
     expect(onSearchLive).toHaveBeenCalled();
 
-    rerender(<MovieList titles={TITLES} cinemas={cinemas.slice(0, 1)} onSelect={vi.fn()} onSearchLive={onSearchLive} />);
+    rerender(<MovieList titles={TITLES} cinemas={cinemas.slice(0, 1)} rare={[]} onSelect={vi.fn()} onSelectRare={vi.fn()} onSearchLive={onSearchLive} />);
     expect(screen.queryByText(/Broadway/)).toBeNull();
-    rerender(<MovieList titles={TITLES} cinemas={[]} onSelect={vi.fn()} onSearchLive={onSearchLive} />);
+    rerender(<MovieList titles={TITLES} cinemas={[]} rare={[]} onSelect={vi.fn()} onSelectRare={vi.fn()} onSearchLive={onSearchLive} />);
     expect(screen.queryByText(/Covers/)).toBeNull();
     expect(screen.getByRole("button", { name: "Search another cinema" })).toBeInTheDocument();
   });

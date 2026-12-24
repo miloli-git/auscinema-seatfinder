@@ -93,12 +93,13 @@ describe("movies/api", () => {
       expect(url.searchParams.has("minScore")).toBe(false);
     });
 
-    it("fetchFilmCatalog passes on /catalog's titles and cinemas", async () => {
+    it("fetchFilmCatalog passes on /catalog's titles, cinemas and rare seats", async () => {
       const titles = [{ movieKey: "hoyts:900", chain: "hoyts", title: "The Odyssey", sessionCount: 6, posterUrl: null }];
       const cinemas = [{ id: "BROADW", chain: "hoyts", name: "Broadway" }];
-      vi.mocked(global.fetch).mockResolvedValueOnce(jsonResponse(200, { movies: [], cinemas, dates: [], titles }));
+      const rare = [{ sessionId: "1" }];
+      vi.mocked(global.fetch).mockResolvedValueOnce(jsonResponse(200, { movies: [], cinemas, dates: [], titles, rare }));
 
-      expect(await fetchFilmCatalog()).toEqual({ titles, cinemas });
+      expect(await fetchFilmCatalog()).toEqual({ titles, cinemas, rare });
       expect(String(requireMockCallArg(vi.mocked(global.fetch).mock.calls, 0, 0))).toBe("/catalog");
     });
   });

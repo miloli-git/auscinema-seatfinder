@@ -274,6 +274,7 @@ function assertCatalogShape(body: CatalogResponse): void {
     "horizonDate",
     "maxCachedDate",
     "movies",
+    "rare",
     "titles",
   ]);
   for (const movie of body.movies) assert.deepEqual(Object.keys(movie).sort(), ["chain", "id", "name"]);
@@ -638,6 +639,7 @@ test("/catalog returns distinct sorted movies, cinemas, and dates", { skip: dbSk
       { movieKey: "hoyts:M-B", chain: "hoyts", title: "Beta", sessionCount: 1, posterUrl: null },
       { movieKey: "event:M-Z", chain: "event", title: "Zed", sessionCount: 2, posterUrl: null },
     ],
+    rare: [],
   });
 });
 
@@ -675,6 +677,7 @@ test("/catalog?chain=event scopes movies, cinemas, and dates to that chain", { s
     titles: [
       { movieKey: "event:M-event", chain: "event", title: "Event Movie", sessionCount: 1, posterUrl: null },
     ],
+    rare: [],
   });
 });
 
@@ -813,6 +816,7 @@ test("/catalog on an empty DB returns empty arrays", { skip: dbSkip }, async () 
     horizonDate: expectedCatalogHorizonDate(),
     maxCachedDate: null,
     titles: [],
+    rare: [],
   });
 });
 

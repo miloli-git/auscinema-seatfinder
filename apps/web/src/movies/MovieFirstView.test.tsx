@@ -80,7 +80,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T07:00:00Z") }); // 6 PM Thursday in Sydney
   mockOptions.mockReset();
-  vi.mocked(fetchFilmCatalog).mockResolvedValue({ titles: TITLES, cinemas: [] });
+  vi.mocked(fetchFilmCatalog).mockResolvedValue({ titles: TITLES, cinemas: [], rare: [] });
   vi.mocked(fetchAvailability).mockRejectedValue(new Error("not needed"));
   vi.mocked(fetchSeatMap).mockResolvedValue({
     chain: "event",
@@ -194,6 +194,7 @@ describe("one film, one day, one row per cinema", () => {
     vi.mocked(fetchFilmCatalog).mockResolvedValue({
       titles: [{ movieKey: "hoyts:HO1", chain: "hoyts", title: "", sessionCount: 1, posterUrl: null }],
       cinemas: [],
+      rare: [],
     });
     serve({});
     render(<MovieFirstView onSearchLive={vi.fn()} />);
