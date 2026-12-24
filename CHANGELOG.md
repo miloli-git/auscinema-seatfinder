@@ -5,6 +5,47 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
+**Seats at the edge and in the front row no longer score as good seats, and you can now look at one
+cinema at a time, such as IMAX Sydney.** Links reopen the same film, day and seat map, and going back
+closes the seat map instead of leaving the site.
+
+### Added
+- Choose one cinema on the film screen. The days, the opening day, the summary and the times are then
+  for that cinema alone.
+- A Rare seats row at the top of the film list: up to five sessions that still have two good seats
+  together when few sessions like them do. Each card says why, such as "Good pair left in 3 of 29", and
+  opens the seat map for two. With nothing rare to show, there is no row.
+- The page address keeps your film, cinema, day, party, sort, minimum score and open seat map, so a
+  reload or a shared link opens the same view. Copy link is on the film screen and on the phone seat map.
+- If a link points to something that has gone, such as a past day or a session that has started, the
+  page opens the nearest view and says what changed.
+- A "?" at the top of the page explains how scores work and shows what's new.
+
+### Changed
+- A score now needs both a good row and a place near the middle, so a good row no longer makes up for a
+  seat by the wall. Expect different scores from before. Only in very small rooms can a front-row or end
+  seat still score well.
+- A group's score is now its worst seat, not the average.
+- Free seats with a low score are empty outlines on the seat map. Sold seats stay filled and hatched.
+- When no good single seat is left, the line above the map names the best one still free.
+- Going back closes the seat map, then the film.
+- Turning a phone keeps the suggested seats in view.
+- Scores in Search another cinema have a colour for each of the five steps, including low ones.
+
+### Fixed
+- Free wheelchair and carer spaces at Hoyts are no longer suggested as best seats or counted in a good
+  pair. The seat map shows them as set aside.
+
+### Good to know
+- Seat maps are right straight away. For a day or so after the update, some times in the list can still
+  show an old score or count a Hoyts wheelchair space, until that session is next refreshed.
+- For self-hosters: the refresh worker moves most cached scores to the new scoring when it starts. Save
+  the database before you update, because a clean way back needs that copy. `docs/scoring.md` explains why.
+- For self-hosters: alert watches keep their minimum score, but scores mean something new, so check any
+  value you set yourself. `scripts/lead-time.ts` now uses 74 unless you say otherwise, not 60.
+
 ## [2.0.0] - 2026-12-24
 
 **Pick a film and see it at every covered chain together: one day at a time, one row per cinema.** On a
@@ -130,7 +171,8 @@ The Odyssey at IMAX Sydney, where the page and a separate command-line tool gave
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.0.0...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.1.0...main
+[2.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/miloli-git/auscinema-seatfinder/releases/tag/v1.0.0
