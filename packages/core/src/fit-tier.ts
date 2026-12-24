@@ -6,10 +6,10 @@
  *
  * Algorithm (verbatim from the contract, both API and web builders test against this exact spec):
  *   1. Run findAdjacentBlocks(seats, { minScore, size: party }). If it returns >=1 block -> "together",
- *      togetherCount = party, bestBlockScore = that block's avgScore, bestBlockSize = party.
+ *      togetherCount = party, bestBlockScore = that block's minScore, bestBlockSize = party.
  *   2. Else, for size from party-1 down to 2, run findAdjacentBlocks(seats, { minScore, size }). The
  *      first size that returns >=1 block -> "nearby", togetherCount = size, bestBlockScore = that
- *      block's avgScore, bestBlockSize = size. (party === 1 skips this loop entirely.)
+ *      block's minScore, bestBlockSize = size. (party === 1 skips this loop entirely.)
  *   3. Else (no run of 2+ found) -> "split", togetherCount = count of individual in-zone available
  *      seats (score >= minScore) capped at party, bestBlockScore = null, bestBlockSize = null.
  */
@@ -33,7 +33,7 @@ export function computeFitTier(seats: readonly BlockSeat[], minScore: number, pa
     return {
       fitTier: "together",
       togetherCount: size,
-      bestBlockScore: togetherBlock.avgScore,
+      bestBlockScore: togetherBlock.minScore,
       bestBlockSize: size,
     };
   }
@@ -45,7 +45,7 @@ export function computeFitTier(seats: readonly BlockSeat[], minScore: number, pa
       return {
         fitTier: "nearby",
         togetherCount: candidate,
-        bestBlockScore: block.avgScore,
+        bestBlockScore: block.minScore,
         bestBlockSize: candidate,
       };
     }

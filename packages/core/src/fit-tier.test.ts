@@ -20,7 +20,7 @@ test("together: exact-size block found at party size", () => {
   assert.equal(result.fitTier, "together");
   assert.equal(result.togetherCount, 3);
   assert.equal(result.bestBlockSize, 3);
-  assert.equal(result.bestBlockScore, 90); // avg of 90,92,88 rounded
+  assert.equal(result.bestBlockScore, 88); // the poorest of 90, 92 and 88
 });
 
 test("nearby: no party-size block, but a smaller run (>=2) exists", () => {
@@ -30,7 +30,7 @@ test("nearby: no party-size block, but a smaller run (>=2) exists", () => {
   assert.equal(result.fitTier, "nearby");
   assert.equal(result.togetherCount, 2);
   assert.equal(result.bestBlockSize, 2);
-  assert.equal(result.bestBlockScore, 81);
+  assert.equal(result.bestBlockScore, 80);
 });
 
 test("nearby searches decreasing sizes from party-1 down to 2, stopping at the first hit", () => {
@@ -91,12 +91,12 @@ test("no seats at all -> split, togetherCount 0", () => {
 
 // #47a contract §6 fixture cases (party=3, minScore=74) -------------------------------------------
 
-test("contract fixture — Session A (Event): party-of-3 block exists -> together, avgScore 91", () => {
+test("contract fixture — Session A (Event): party-of-3 block exists -> together, scored by its poorest seat", () => {
   const seats = row({ 0: 90, 1: 91, 2: 92 });
   const result = computeFitTier(seats, 74, 3);
   assert.equal(result.fitTier, "together");
   assert.equal(result.togetherCount, 3);
-  assert.equal(result.bestBlockScore, 91);
+  assert.equal(result.bestBlockScore, 90);
   assert.equal(result.bestBlockSize, 3);
 });
 

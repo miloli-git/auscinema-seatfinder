@@ -39,10 +39,10 @@ picks the step.
 | Great | `#ff9e4d`, glow | `#c23f3f` |
 | Good | `#d95f3b`, faint glow | `#f2a0a0` |
 | OK | `#9c5030` | `#f6e3e6` |
-| Weak | `#755551` | `#f7f7f7` |
+| Weak | `#755551`, outline only | `#f7f7f7` |
 
-- Weak seats can be booked, so they must stay visible: at least 2.68:1 on the room and 2.13:1 against a
-  sold seat. `apps/web/src/ramp.test.ts` checks both.
+- Weak seats can be booked but are not worth choosing: an empty outline, where a sold seat is filled and
+  hatched. The outline must stay visible: at least 2.68:1 on the room and 2.13:1 against a sold seat. `apps/web/src/ramp.test.ts` checks both.
 - A sold seat is grey with a diagonal hatch, never red, so it does not depend on colour.
 - One pick is outlined in white: the best seat for one person, or the best block for a party, never
   both. The line above the screen names the seats. A search of another cinema outlines as many single

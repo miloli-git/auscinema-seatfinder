@@ -47,7 +47,7 @@ export interface SessionTimelineEntry {
   soldPct: number;
   /** blocks.length > 0. */
   hasQualifyingPair: boolean;
-  /** blocks[0].avgScore ?? null. */
+  /** blocks[0].minScore ?? null. */
   bestPairScore: number | null;
   /** blocks[0].seatIds ?? null. */
   bestPairSeatIds: string[] | null;
@@ -115,7 +115,7 @@ function toEntry(s: SessionAvailability): SessionTimelineEntry {
     availableSeats: s.availableSeats,
     soldPct: soldPct(s.totalSeats, s.availableSeats),
     hasQualifyingPair: s.blocks.length > 0,
-    bestPairScore: best ? best.avgScore : null,
+    bestPairScore: best ? best.minScore : null,
     bestPairSeatIds: best ? best.seatIds : null,
   };
 }

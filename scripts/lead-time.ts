@@ -9,7 +9,7 @@
  * The clock is read HERE only (start date defaults to today); the core stays pure - `today` is the
  * injected start date.
  *
- *   tsx scripts/lead-time.ts --movieId 19797 --cinemaId 96 --party 2 --minScore 60 --horizonDays 21
+ *   tsx scripts/lead-time.ts --movieId 19797 --cinemaId 96 --party 2 --minScore 74 --horizonDays 21
  *   tsx scripts/lead-time.ts --help
  *
  * Exit code is non-zero only on a hard failure (every date's listSessions threw). An empty result
@@ -17,6 +17,7 @@
  */
 import { defaultRegistry, resolveAdapter } from "@auscinema/watcher";
 import {
+  DEFAULT_MIN_SCORE,
   scoreAvailableSeats,
   findAdjacentBlocks,
   buildLeadTimeReport,
@@ -52,13 +53,13 @@ Options:
   --cinemaId <id>       chain-native cinema id (required for a live run; IMAX Sydney = 96)
   --movieId <id>        chain-native movie id (required for a live run; The Odyssey = 19797)
   --party <n>           seats needed together (default: 2)
-  --minScore <0-100>    minimum per-seat score to count as in-zone (default: 60)
+  --minScore <0-100>    minimum per-seat score to count as in-zone (default: ${DEFAULT_MIN_SCORE})
   --horizonDays <n>     days to scan from the start date, inclusive (default: 21)
   --startDate <date>    "YYYY-MM-DD" scan start (default: today, from the system clock)
   --help                show this help
 
 Example (The Odyssey @ IMAX Sydney):
-  tsx scripts/lead-time.ts --movieId 19797 --cinemaId 96 --party 2 --minScore 60 --horizonDays 21
+  tsx scripts/lead-time.ts --movieId 19797 --cinemaId 96 --party 2 --minScore 74 --horizonDays 21
 `;
 
 /** Local YYYY-MM-DD from the system clock - the ONLY clock read; core stays pure. */
@@ -87,7 +88,7 @@ function parseArgs(argv: string[]): Args {
     cinemaId: "",
     movieId: "",
     party: 2,
-    minScore: 60,
+    minScore: DEFAULT_MIN_SCORE,
     horizonDays: 21,
     startDate: todayLocal(),
     help: false,

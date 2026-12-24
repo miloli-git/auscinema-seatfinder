@@ -83,7 +83,7 @@ interface Option {
   format: string;               // raw stored string (sessions.format) — may be "", "standard", "IMAX", etc.
   isLargeFormat: boolean;      // server-computed, see §1.4
   formatRank: 0 | 1 | 2;       // 2 = IMAX, 1 = Vmax/Xtremescreen/other-large-format, 0 = standard/unknown — see §1.4
-  bestBlockScore: number | null;   // avgScore of the best adjacent block AT `party` size; null if no block of that size exists
+  bestBlockScore: number | null;   // poorest seat of the best adjacent block AT `party` size; null if no block of that size exists
   bestBlockSize: number | null;    // == party when bestBlockScore is non-null (Together case); the actual found size when Nearby/Split (see §2)
   fitTier: "together" | "nearby" | "split";
   togetherCount: number;       // seats coverable per §2, capped at `party`
@@ -130,10 +130,10 @@ Computed per session from `session_seats`, reusing `findAdjacentBlocks` (`packag
 exactly as `/together` does, but trying decreasing sizes instead of only the exact `party` size:
 
 1. Run `findAdjacentBlocks(seats, { minScore, size: party })`. If it returns ≥1 block → **`together`**,
-   `togetherCount = party`, `bestBlockScore` = that block's `avgScore`, `bestBlockSize = party`.
+   `togetherCount = party`, `bestBlockScore` = that block's `minScore`, `bestBlockSize = party`.
 2. Else, for `size` from `party - 1` down to `2`, run `findAdjacentBlocks(seats, { minScore, size })`.
    The first size that returns ≥1 block → **`nearby`**, `togetherCount = size`, `bestBlockScore` = that
-   block's `avgScore`, `bestBlockSize = size`. (Party sizes of 1 skip this loop entirely — go straight
+   block's `minScore`, `bestBlockSize = size`. (Party sizes of 1 skip this loop entirely — go straight
    to step 3 if the size-`party` block in step 1 wasn't found, which can't happen when `party === 1`
    and any in-zone seat exists, since `findAdjacentBlocks` with `size:1` matches any single in-zone seat.)
 3. Else (no run of 2+ found) → **`split`**, `togetherCount` = count of individual in-zone available
@@ -279,7 +279,7 @@ size):
 **Seed:**
 - Movie: title "Dune: Part Two", party=3, minScore=74.
 - Session A: Event (`"event:555"`), cinemaId `"12"`, cinemaName `"Event George St"`, format `"IMAX"`,
-  seats scored so a party-of-3 block exists (avgScore 91) → `together`.
+  seats scored so a party-of-3 block exists (seats 90, 91, 92) → `together`.
 - Session B: Village (`"village:555"`), cinemaId `"40"`, cinemaName `"Village Crown"`, format `"Vmax"`,
   seats give a run of exactly 2 in-zone contiguous seats but not 3 → `nearby`, `togetherCount = 2`,
   `bestBlockSize = 2`.
@@ -312,7 +312,7 @@ chains for display (§3). Three separate `/options` requests yield three separat
       "format": "IMAX",
       "isLargeFormat": true,
       "formatRank": 2,
-      "bestBlockScore": 91,
+      "bestBlockScore": 90,
       "bestBlockSize": 3,
       "fitTier": "together",
       "togetherCount": 3,

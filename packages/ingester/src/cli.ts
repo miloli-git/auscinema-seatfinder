@@ -5,18 +5,20 @@
  *   auscinema-ingest seed [watches.json]   seed the watches table (idempotent)
  *   auscinema-ingest ingest --once         one sweep, then exit (the checkpoint entrypoint)
  *   auscinema-ingest ingest                loop on INGEST_INTERVAL_MS (default hourly), backing off
+ *   auscinema-ingest rescore [--dry-run]   bring cached scores up to the current curve, no chain calls
  *
  * DATABASE_URL is read from the environment. watches.json path: argv[3] -> $INGEST_WATCHES ->
  * ./watches.json.
  */
 import { pathToFileURL } from "node:url";
 import { appVersion } from "@auscinema/core";
-import { createPool } from "./db.js";
+import { createPool, type Pool } from "./db.js";
 import { defaultRegistry } from "./registry.js";
 import { runSweep, shouldBackoff } from "./sweep.js";
 import { runRefreshTick } from "./refresh.js";
 import { createDeadManWebhookPoster, type DeadManAlertState } from "./deadman.js";
 import { runRefreshLoopIteration } from "./refresh-loop.js";
+import { rescoreStoredSeats } from "./rescore.js";
 import { loadWatchesFile, seedWatches } from "./seed.js";
 
 const DEFAULT_WATCHES = "watches.json";
@@ -138,6 +140,20 @@ async function doIngestLoop(): Promise<never> {
   }
 }
 
+async function rescore(pool: Pool, dryRun: boolean): Promise<void> {
+  const { found, rescored } = await rescoreStoredSeats(pool, { dryRun });
+  log(`rescore${dryRun ? " (dry run)" : ""}: ${rescored} of ${found} session(s) with old scores, rest at their next refresh`);
+}
+
+async function doRescore(argv: string[]): Promise<void> {
+  const pool = createPool();
+  try {
+    await rescore(pool, argv.includes("--dry-run"));
+  } finally {
+    await pool.end();
+  }
+}
+
 async function doRefreshOnce(): Promise<void> {
   const pool = createPool();
   try {
@@ -159,6 +175,13 @@ async function doRefreshLoop(): Promise<never> {
   const interval = Number(process.env.REFRESH_TICK_INTERVAL_MS) || DEFAULT_REFRESH_INTERVAL_MS;
   const registry = defaultRegistry();
   const pool = createPool();
+
+  // Before the first tick, so cached scores never mix two curves for longer than a restart.
+  try {
+    await rescore(pool, false);
+  } catch (err) {
+    log(`rescore failed (non-fatal): ${(err as Error).message}`);
+  }
 
   // P30.3 dead-man: dedupe state held in memory across ticks; one poster reused for the loop.
   const deadManState: DeadManAlertState = {};
@@ -209,7 +232,11 @@ async function main(): Promise<void> {
     }
     return;
   }
-  console.error("usage: auscinema-ingest <seed [watches.json] | ingest [--once] | refresh [--once]>");
+  if (mode === "rescore") {
+    await doRescore(process.argv);
+    return;
+  }
+  console.error("usage: auscinema-ingest <seed [watches.json] | ingest [--once] | refresh [--once] | rescore [--dry-run]>");
   process.exitCode = 2;
 }
 

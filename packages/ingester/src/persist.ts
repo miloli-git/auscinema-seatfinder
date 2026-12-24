@@ -3,6 +3,7 @@
  * The per-session upsert is a single transaction (upsert session + delete its seats + insert the
  * fresh available set) so re-runs are idempotent and a partial failure rolls back only that session.
  */
+import { SCORE_VERSION } from "@auscinema/core";
 import type { Pool } from "./db.js";
 import type { IngestCounts, SeatUpsert, SessionUpsert } from "./types.js";
 
@@ -72,15 +73,15 @@ export async function upsertSessionWithSeats(
     await client.query(`DELETE FROM session_seats WHERE session_id = $1`, [session.id]);
 
     if (seats.length > 0) {
-      // Build a parameterised multi-row VALUES list: 7 columns per seat.
-      const cols = 7;
+      // Build a parameterised multi-row VALUES list: 8 columns per seat.
+      const cols = 8;
       const params: unknown[] = [];
       const tuples: string[] = [];
       for (let i = 0; i < seats.length; i++) {
         const s = seats[i]!;
         const base = i * cols;
         tuples.push(
-          `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7})`,
+          `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8})`,
         );
         params.push(
           session.id,
@@ -90,10 +91,11 @@ export async function upsertSessionWithSeats(
           s.col,
           s.areaKind ?? null,
           s.score,
+          SCORE_VERSION,
         );
       }
       await client.query(
-        `INSERT INTO session_seats (session_id, seat_id, row_label, row, col, area_kind, score)
+        `INSERT INTO session_seats (session_id, seat_id, row_label, row, col, area_kind, score, score_version)
          VALUES ${tuples.join(",")}`,
         params,
       );

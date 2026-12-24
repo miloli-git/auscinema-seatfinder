@@ -50,11 +50,11 @@ test("minScore is tunable: raising it can dissolve a block", () => {
   assert.equal(findAdjacentBlocks(seats, { minScore: 85, size: 3 }).length, 0);
 });
 
-test("ranks blocks across rows best-first by average score", () => {
+test("ranks blocks across rows best-first", () => {
   const seats = [
-    ...row({ 0: 95, 1: 96 }, 0, "A"), // avg 95.5 -> 96
-    ...row({ 0: 78, 1: 80 }, 1, "B"), // avg 79
-    ...row({ 0: 88, 1: 90 }, 2, "C"), // avg 89
+    ...row({ 0: 95, 1: 96 }, 0, "A"), // poorest 95
+    ...row({ 0: 78, 1: 80 }, 1, "B"), // poorest 78
+    ...row({ 0: 88, 1: 90 }, 2, "C"), // poorest 88
   ];
   const blocks = findAdjacentBlocks(seats, { minScore: 74, size: 2 });
   assert.deepEqual(
@@ -75,4 +75,15 @@ test("geometry-agnostic: index-order columns (Hoyts-style) work the same", () =>
   const blocks = findAdjacentBlocks(seats, { minScore: 74, size: 3 });
   assert.equal(blocks.length, 1);
   assert.deepEqual(blocks[0]!.seatIds, ["K10", "K11", "K12"]);
+});
+
+test("a block is worth its poorest seat, so good seats cannot hide an edge one", () => {
+  const seats = [
+    ...row({ 0: 60, 1: 100, 2: 100 }, 0, "A"), // average 87
+    ...row({ 0: 80, 1: 80, 2: 80 }, 1, "B"),
+  ];
+  assert.deepEqual(findAdjacentBlocks(seats, { minScore: 50, size: 3 }).map((b) => b.rowLabel), ["B", "A"]);
+
+  const [best] = findAdjacentBlocks(row({ 0: 60, 1: 100, 2: 100, 3: 75, 4: 75 }), { minScore: 50, size: 3 });
+  assert.deepEqual(best!.seatIds, ["A1", "A2", "A3"]);
 });

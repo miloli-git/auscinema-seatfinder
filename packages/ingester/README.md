@@ -18,6 +18,11 @@ npm run ingest     -w @auscinema/ingester   # loop on $INGEST_INTERVAL_MS (defau
 
 (Underlying commands: `node dist/cli.js seed|ingest [--once]`.)
 
+`node dist/cli.js rescore [--dry-run]` moves cached scores from the first scoring curve to the current one,
+in one transaction and without a chain request. The refresh worker does the same when it starts, so an
+upgrade needs no extra step. Sessions whose room cannot be worked out keep their old scores until their
+next refresh, and the log line counts them.
+
 ## Public API (barrel `src/index.ts`)
 
 Re-exports `types`, `db`, `registry`, `watches`, `persist`, `sweep`, `seed`:

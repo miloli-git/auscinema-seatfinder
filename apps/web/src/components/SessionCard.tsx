@@ -1,5 +1,5 @@
 import type { RankedSession } from "../types";
-import { formatBadge, formatTime, scoreBand } from "../format";
+import { formatBadge, formatTime, seatQuality } from "../format";
 
 interface Props {
   ranked: RankedSession;
@@ -10,12 +10,11 @@ interface Props {
 /** One row in the ranked rail. Selecting it drives the hero seat map. */
 export function SessionCard({ ranked, selected, onSelect }: Props) {
   const { session, bestScore } = ranked;
-  const band = scoreBand(bestScore);
   const badge = formatBadge(session.format);
 
   return (
     <button type="button" className="sess" aria-pressed={selected} onClick={() => onSelect(session)}>
-      <span className="scorepill" data-band={band}>
+      <span className="scorepill" data-band={seatQuality(bestScore)}>
         <b>{bestScore}</b>
         <span>best</span>
       </span>

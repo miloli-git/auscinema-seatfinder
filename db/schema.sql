@@ -133,6 +133,11 @@ CREATE INDEX IF NOT EXISTS idx_sessions_chain_movie_fetched
 -- derivable" (§4.3), never as 0.
 ALTER TABLE IF EXISTS sessions ADD COLUMN IF NOT EXISTS total_seats INTEGER NULL;
 
+-- Which scoring curve wrote `score` (SCORE_VERSION in packages/core). NULL means the first curve. It
+-- lives on the seat, not the session, because a refresh by older code replaces the seats and must
+-- leave NULL behind.
+ALTER TABLE IF EXISTS session_seats ADD COLUMN IF NOT EXISTS score_version INTEGER NULL;
+
 -- SOH poster-card design brief: movie-level artwork carried per session (same convention as
 -- movie_name), self-healed the same way via the refresh known-row upsert. NULL for rows from a
 -- chain/date whose discovery didn't carry a poster, or ingested before this column existed; the

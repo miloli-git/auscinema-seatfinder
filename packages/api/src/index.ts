@@ -21,6 +21,7 @@ import {
   findAdjacentBlocks,
   classifyFormat,
   computeFitTier,
+  DEFAULT_MIN_SCORE,
   isSeatable,
   UpstreamError,
   resolveStaleMargin,
@@ -620,7 +621,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
 
     // `party` present → recompute live adjacency over the SAME scored seats, mirroring /together.
     const party = Math.max(1, optInt(q, "party") ?? 2);
-    const minScore = optInt(q, "minScore") ?? 74;
+    const minScore = optInt(q, "minScore") ?? DEFAULT_MIN_SCORE;
     const blockSeats: BlockSeat[] = scored.map((s) => ({
       id: s.seat.id,
       rowLabel: s.seat.rowLabel ?? "",
@@ -733,7 +734,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     const dateFrom = optStr(q, "dateFrom");
     const dateTo = optStr(q, "dateTo");
     const party = Math.max(1, optInt(q, "party") ?? 2);
-    const minScore = optInt(q, "minScore") ?? 74;
+    const minScore = optInt(q, "minScore") ?? DEFAULT_MIN_SCORE;
 
     const now = new Date();
     const { where, params } = buildSessionFilter({ chain, movieId, cinemaIds, dateFrom, dateTo });
@@ -800,11 +801,11 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
       });
     }
 
-    // Rank: best-block avgScore DESC (blockless last), then earliest startTime ASC (nulls last),
+    // Rank: best-block minScore DESC (blockless last), then earliest startTime ASC (nulls last),
     // then session id ASC.
     results.sort((a, b) => {
-      const av = a.block ? a.block.avgScore : Number.NEGATIVE_INFINITY;
-      const bv = b.block ? b.block.avgScore : Number.NEGATIVE_INFINITY;
+      const av = a.block ? a.block.minScore : Number.NEGATIVE_INFINITY;
+      const bv = b.block ? b.block.minScore : Number.NEGATIVE_INFINITY;
       if (bv !== av) return bv - av;
       const sa = a._start;
       const sb = b._start;
@@ -994,7 +995,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     const db = requirePool(); // 503 when the pool is not configured
 
     const party = Math.max(1, optInt(q, "party") ?? 2);
-    const minScore = optInt(q, "minScore") ?? 74;
+    const minScore = optInt(q, "minScore") ?? DEFAULT_MIN_SCORE;
 
     const now = new Date();
     const today = sydneyDate(now);
@@ -1164,7 +1165,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     const db = requirePool(); // 503 when the pool is not configured
 
     const party = Math.max(1, optInt(q, "party") ?? 2);
-    const minScore = optInt(q, "minScore") ?? 74;
+    const minScore = optInt(q, "minScore") ?? DEFAULT_MIN_SCORE;
     const cinemaId = optStr(q, "cinemaId");
 
     const now = new Date();
