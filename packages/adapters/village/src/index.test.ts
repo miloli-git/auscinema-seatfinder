@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { UpstreamError } from "@auscinema/core";
+import { UpstreamError, rankSeats, scoreAvailableSeats, type Seat } from "@auscinema/core";
 import { VillageAdapter, type FetchJson } from "./index.js";
 
 // Compiled test lives in dist/; fixtures are committed at ../fixtures relative to the package root.
@@ -33,7 +33,7 @@ test("listCinemas: dedupes the cinema objects out of the hits feed", async () =>
   assert.equal(albury.chain, "village");
   assert.equal(albury.name, "Albury");
   assert.equal(albury.region, "NSW");
-  assert.equal(albury.url, "https://villagecinemas.com.au/order/tickets?cinemaId=027");
+  assert.equal(albury.url, undefined); // the order pages need a session, so there is no cinema link
 });
 
 test("listSessions: parses Algolia hits, composites the id, normalises time + allocation", async () => {
@@ -58,7 +58,7 @@ test("listSessions: parses Algolia hits, composites the id, normalises time + al
   assert.equal(s.seatAllocation, false);
   assert.equal(
     s.bookingUrl,
-    "https://villagecinemas.com.au/order/tickets?cinemaId=272&sessionId=402548",
+    "https://villagecinemas.com.au/order/seats?cinemaId=272&sessionId=402548",
   );
   assert.equal(
     s.posterUrl,
@@ -81,60 +81,128 @@ test("listSessions: wrong movieId yields no sessions (defensive client-side filt
   assert.equal(sessions.length, 0);
 });
 
-test("getSeatMap: maps status vocabulary, area, and negated grid geometry", async () => {
-  const adapter = adapterRouting({ "session/seat-map": "seats.albury-400853.json" });
-  // Session.id is the composite; getSeatMap decodes it to rebuild the seat-route request.
-  const map = await adapter.getSeatMap("027|400853");
+// Counts below were taken from the raw fixture JSON, never from adapter output.
 
-  assert.equal(map.chain, "village");
-  assert.equal(map.sessionId, "027|400853");
-  assert.ok(map.seats.length > 0, "expected seats");
-
-  // Single standard area, keyed by Vista areaCategoryCode.
-  assert.equal(map.areas.length, 1);
-  const area = map.areas[0];
-  assert.ok(area);
-  assert.equal(area.id, "0000000001");
-  assert.equal(area.kind, "standard");
-
+async function seatMapOf(fixture: string) {
+  const map = await adapterRouting({ "session/seat-map": fixture }).getSeatMap("330|627883");
   const byId = new Map(map.seats.filter((s) => s.id).map((s) => [s.id, s]));
+  const count = (status: Seat["status"]) => map.seats.filter((s) => s.status === status).length;
+  return { map, byId, count };
+}
 
-  // A1: available seat. Vista position row 6 (front) -> core -6; column 15 -> core -15.
-  const a1 = byId.get("A1");
-  assert.ok(a1, "A1 present");
-  assert.equal(a1.status, "available");
-  assert.equal(a1.rowLabel, "A");
-  assert.equal(a1.row, -6);
-  assert.equal(a1.col, -15);
-  assert.equal(a1.areaId, "0000000001");
-
-  // A5 is a booked real seat (seatStatus "unavailable") -> sold.
-  assert.equal(byId.get("A5")?.status, "sold");
-
-  // Structural empties (status -1, empty seatId) preserved as spacers to keep columns aligned.
-  const spacers = map.seats.filter((s) => s.status === "spacer");
-  assert.ok(spacers.length > 0, "aisle/empty cells preserved as spacers");
-  assert.ok(
-    spacers.every((s) => s.id === ""),
-    "spacers carry no booking id",
-  );
-
-  // Higher core row = further back: a back-row seat sits behind A1.
-  const backRow = [...byId.values()].find((s) => s.row > a1.row);
-  assert.ok(backRow, "a seat further back than row A exists");
+test("getSeatMap: asks for the web client class, without which Village answers 400", async () => {
+  const urls: string[] = [];
+  const adapter = new VillageAdapter({
+    fetchJson: async (url) => {
+      urls.push(url);
+      return [];
+    },
+  });
+  await adapter.getSeatMap("027|400853");
+  assert.deepEqual(urls, [
+    "https://villagecinemas.com.au/api/session/seat-map?clientClass=WWW&cinemaId=027&sessionId=400853",
+  ]);
 });
 
-test("getSeatMap: a second auditorium (different cinema/screen) parses cleanly", async () => {
-  const adapter = adapterRouting({ "session/seat-map": "seats.vpremium-329077.json" });
-  const map = await adapter.getSeatMap("351|329077");
-  assert.ok(map.seats.some((s) => s.status === "available"), "has available seats");
-  assert.ok(map.seats.some((s) => s.status === "spacer"), "has spacer cells");
-  // Every non-spacer seat carries a label and an opaque id for the booking flow.
-  for (const s of map.seats) {
-    if (s.status === "spacer") continue;
-    assert.ok(s.id, "seat has id");
-    assert.ok(s.rowLabel, "seat has rowLabel");
+test("getSeatMap: standard room, free, taken and held seats", async () => {
+  const { map, byId, count } = await seatMapOf("seats.standard.json");
+  assert.equal(map.chain, "village");
+  assert.equal(map.sessionId, "330|627883");
+  assert.equal(map.areas.length, 1);
+  assert.equal(map.areas[0]?.id, "0000000001");
+  assert.equal(map.areas[0]?.kind, "standard");
+
+  assert.equal(count("available"), 54);
+  assert.equal(count("sold"), 3);
+  assert.equal(count("unavailable"), 6); // five with status 2, one with status 5
+  assert.equal(count("companion"), 6);
+  assert.equal(count("special"), 6);
+
+  assert.equal(byId.get("A2")?.status, "available");
+  assert.equal(byId.get("G6")?.status, "sold");
+  assert.equal(byId.get("T1")?.status, "unavailable");
+  assert.equal(byId.get("D1")?.status, "unavailable");
+  assert.equal(byId.get("T6")?.status, "companion");
+  assert.equal(byId.get("T7")?.status, "special");
+  assert.equal(byId.get("T7")?.accessible, true);
+
+  const [a2, a3, t1] = [byId.get("A2"), byId.get("A3"), byId.get("T1")];
+  assert.ok(a2 && a3 && t1);
+  assert.equal(a3.col, a2.col + 1, "columns increase left to right");
+  assert.equal(t1.row - a2.row, 17, "row T is 17 rows behind row A");
+  assert.ok(map.seats.filter((s) => s.status === "spacer").every((s) => s.id === ""));
+});
+
+test("getSeatMap: areas that each restart their row numbers stack front to back", async () => {
+  const { map, byId, count } = await seatMapOf("seats.daybed-330-627883.json");
+  assert.deepEqual(
+    map.areas.map((a) => a.kind),
+    ["daybed", "recliner", "standard"],
+  );
+  assert.equal(count("available"), 53); // 12 daybeds, 31 recliners, 10 standard
+  assert.equal(count("sold"), 28); // 2 + 20 + 6
+  assert.equal(count("unavailable"), 3);
+  assert.equal(count("companion"), 4);
+  assert.equal(count("special"), 4);
+
+  const row = (id: string) => byId.get(id)?.row;
+  // D7 is a recliner and D2 a wheelchair space in another area, in the same printed row.
+  assert.deepEqual(["A1", "B1", "C1", "D7", "D2", "E1"].map(row), [0, 1, 2, 3, 3, 5]); // row 4 is the walkway
+  assert.equal(byId.get("A1")?.paired, true);
+  assert.equal(byId.get("B1")?.premium, true);
+
+  const seats = map.seats.filter((s) => s.status !== "spacer");
+  assert.equal(new Set(seats.map((s) => `${s.row}|${s.col}`)).size, seats.length, "no two seats share a place");
+  const taken = new Set(seats.map((s) => `${s.row}|${s.col}`));
+  assert.ok(
+    map.seats.every((s) => s.status !== "spacer" || !taken.has(`${s.row}|${s.col}`)),
+    "no gap covers a seat",
+  );
+});
+
+test("getSeatMap: the order Village lists areas in does not move the rows", async () => {
+  const listed = await seatMapOf("seats.daybed-330-627883.json");
+  const raw = loadFixture("seats.daybed-330-627883.json") as unknown[];
+  const adapter = new VillageAdapter({ fetchJson: async () => [...raw].reverse() });
+  for (const s of (await adapter.getSeatMap("330|627883")).seats) {
+    if (s.id) assert.equal(s.row, listed.byId.get(s.id)?.row, s.id);
   }
+});
+
+test("carer and wheelchair seats are never a pick, even when every other seat is taken", async () => {
+  const raw = JSON.parse(JSON.stringify(loadFixture("seats.standard.json")), (_key, v: unknown) =>
+    typeof v === "object" && v !== null && (v as { seatType?: unknown }).seatType === "standard"
+      ? { ...v, available: false }
+      : v,
+  ) as unknown;
+  const map = await new VillageAdapter({ fetchJson: async () => raw }).getSeatMap("027|1");
+  assert.equal(map.seats.filter((s) => s.status === "companion" || s.status === "special").length, 12);
+  assert.deepEqual(rankSeats(map), []);
+  assert.deepEqual(scoreAvailableSeats(map), []);
+});
+
+test("a seat is free only when available, status and seat type all say so", async () => {
+  const cell = { seatId: "A1", row: "A", position: { row: 0, column: 1 }, status: 0, available: true, seatType: "standard" };
+  const statusOf = async (change: Record<string, unknown>) => {
+    const raw = [{ areaCategoryCode: "1", description: "Standard", rows: [{ name: "A", seats: [{ ...cell, ...change }] }] }];
+    const map = await new VillageAdapter({ fetchJson: async () => raw }).getSeatMap("027|1");
+    return map.seats[0]?.status;
+  };
+  assert.equal(await statusOf({}), "available");
+  const notFree: Record<string, unknown>[] = [
+    { available: undefined },
+    { available: "true" },
+    { available: undefined, seatStatus: "available", isStandard: true }, // the format before December 2026
+    { seatType: undefined },
+    { seatType: "hoverchair" },
+    { status: undefined },
+    { status: 1 },
+    { status: 3 },
+    { status: 99 },
+  ];
+  for (const change of notFree) assert.equal(await statusOf(change), "unavailable", JSON.stringify(change));
+  assert.equal(await statusOf({ available: false }), "sold");
+  assert.equal(await statusOf({ available: false, status: 99 }), "unavailable");
 });
 
 // --- default HTTP path --------------------------------------------------------

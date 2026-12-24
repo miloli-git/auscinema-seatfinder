@@ -12,6 +12,8 @@ All 4 chains verified live against the deployed site (https://seatfinder.miloli.
 | Reading (post-deploy re-verification) | Auburn | Toy Story 5, Mon 6 Jul, 4:30 AM (Standard) | https://readingcinemas.com.au/cinemas/auburn/sessions/129355/HO00004379 | PASS — cold load lands on "Toy Story 5 - Ticket Booking" modal, correct cinema (Auburn) and session date, not homepage |
 | Village | Airport West | Moana, Wed 8 Jul, 10:00am (Standard) | https://villagecinemas.com.au/order/tickets?cinemaId=272&sessionId=402032 | PASS |
 
+> **24 December 2026:** Village has since moved its booking page. `/order/tickets` now shows an error, and Book links use `/order/seats` with the same two ids. The Village row above records the old address.
+
 ## Method notes
 
 - Chain sites (Event, Hoyts, Reading, Village) Cloudflare-challenge headless browsers — all verified in headed mode.

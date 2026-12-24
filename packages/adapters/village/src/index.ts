@@ -37,9 +37,10 @@ export type FetchJson = (url: string) => Promise<unknown>;
  *     so listCinemas just dedupes the cinema objects out of one unfiltered hits call (all 23 AU
  *     cinemas appear in the first 1000 hits).
  *
- *   - Seat map: `GET /api/session/seat-map?cinemaId={id}&sessionId={id}` - returns a bare array of
- *     area objects, each `{ areaCategoryCode, areaNumber, description, rows:[ { physicalName, name,
- *     seats:[ Cell ] } ] }`. The seat route needs BOTH cinemaId and sessionId, but
+ *   - Seat map: `GET /api/session/seat-map?clientClass=WWW&cinemaId={id}&sessionId={id}` - returns a
+ *     bare array of area objects, each `{ areaCategoryCode, areaNumber, description, rows:[ {
+ *     physicalName, name, seats:[ Cell ] } ] }`. Without `clientClass` the route answers 400. The
+ *     seat route needs BOTH cinemaId and sessionId, but
  *     ChainAdapter.getSeatMap only receives a session id - so Session.id is encoded as
  *     "{cinemaId}|{sessionId}" and split back here (cf. Hoyts/Reading).
  *
@@ -50,7 +51,8 @@ export type FetchJson = (url: string) => Promise<unknown>;
  * `position.column` ints - true geometry, not array order. Vista numbers `position.row` front->back
  * DESCENDING (front row = highest) and `position.column` left->right DESCENDING, so we negate both
  * to honour the core contract (higher row = further back, col increases left->right; same encoding
- * as Event/Reading). Structural gaps are emitted as cells with `status:-1` and an empty `seatId`
+ * as Event/Reading). `position.row` restarts in every area while columns share one grid, so
+ * `stackRows` puts the areas behind one another. Structural gaps are emitted as cells with `status:-1` and an empty `seatId`
  * (e.g. id "A-empty-1") - we map those to `spacer` so column geometry stays aligned.
  */
 export class VillageAdapter implements ChainAdapter {
@@ -64,7 +66,7 @@ export class VillageAdapter implements ChainAdapter {
 
   async listCinemas(): Promise<Cinema[]> {
     const raw = await this.fetchJson(`${this.base}/api/algolia/sessions/hits`);
-    return parseCinemas(raw, this.base);
+    return parseCinemas(raw);
   }
 
   async listSessions(query: SessionQuery): Promise<Session[]> {
@@ -81,7 +83,7 @@ export class VillageAdapter implements ChainAdapter {
     const { cinemaId, sid } = decodeSessionId(sessionId);
     const url =
       `${this.base}/api/session/seat-map` +
-      `?cinemaId=${encodeURIComponent(cinemaId)}&sessionId=${encodeURIComponent(sid)}`;
+      `?clientClass=WWW&cinemaId=${encodeURIComponent(cinemaId)}&sessionId=${encodeURIComponent(sid)}`;
     const raw = await this.fetchJson(url);
     return parseSeatMap(sessionId, raw);
   }
@@ -214,7 +216,7 @@ function parseSessions(raw: unknown, query: SessionQuery, base: string): Session
       format: mapFormat(attr, label),
       seatsAvailable: num(hit.seatsAvailable),
       seatAllocation: hit.isAllocatedSeating === true,
-      bookingUrl: `${base}/order/tickets?cinemaId=${encodeURIComponent(
+      bookingUrl: `${base}/order/seats?cinemaId=${encodeURIComponent(
         cinemaId,
       )}&sessionId=${encodeURIComponent(sessionId)}`,
       ...(attributes.length ? { attributes } : {}),
@@ -224,7 +226,8 @@ function parseSessions(raw: unknown, query: SessionQuery, base: string): Session
   return out;
 }
 
-function parseCinemas(raw: unknown, base: string): Cinema[] {
+// No `url`: Village's order pages need a session, and the feed carries no cinema page address.
+function parseCinemas(raw: unknown): Cinema[] {
   const seen = new Map<string, Cinema>();
   for (const hit of hits(raw)) {
     const cinema = isObj(hit.cinema) ? hit.cinema : undefined;
@@ -238,14 +241,13 @@ function parseCinemas(raw: unknown, base: string): Cinema[] {
       id,
       name,
       ...(region ? { region } : {}),
-      url: `${base}/order/tickets?cinemaId=${encodeURIComponent(id)}`,
     });
   }
   return [...seen.values()];
 }
 
 function mapAreaKind(description: unknown): SeatArea["kind"] {
-  const c = (str(description) ?? "").toLowerCase();
+  const c = (str(description) ?? "").toLowerCase().replace(/\s/g, ""); // Village writes "Day Bed"
   if (c.includes("gold")) return "goldclass";
   if (c.includes("premium") || c.includes("platinum") || c.includes("suite")) return "premium";
   if (c.includes("daybed") || c.includes("bean")) return "daybed";
@@ -260,17 +262,93 @@ function isSpacerCell(cell: Json): boolean {
   return num(cell.status) === -1 || !str(cell.seatId);
 }
 
+const seatTypeOf = (cell: Json): string => str(cell.seatType)?.toLowerCase() ?? "";
+
+/** Seat types anyone may book. A new type stays not free until it is added here. */
+const BOOKABLE_TYPES = new Set(["standard", "recliner", "daybed"]);
+
+/** Vista codes for plain, wheelchair and carer seats. Any other code is a seat Village holds back. */
+const SEAT_CODES = new Set([0, 3, 7]);
+
+/** Free only when `available`, the status code and the seat type all say so. */
 function mapSeatStatus(cell: Json): SeatStatus {
   if (isSpacerCell(cell)) return "spacer";
-  if (str(cell.seatStatus)?.toLowerCase() === "unavailable") return "sold"; // booked real seat
-  if (cell.isCarerSeat === true) return "companion";
-  return "available";
+  const code = num(cell.status);
+  if (cell.available === false) {
+    return code !== undefined && SEAT_CODES.has(code) ? "sold" : "unavailable";
+  }
+  if (cell.available !== true) return "unavailable";
+  const type = seatTypeOf(cell);
+  if (type === "carer") return "companion";
+  if (type === "wheelchair") return "special"; // "available" would let it become a best pick
+  return code === 0 && BOOKABLE_TYPES.has(type) ? "available" : "unavailable";
+}
+
+interface PlacedRow {
+  /** Core row: higher = further back. */
+  row: number;
+  cells: Json[];
+}
+
+function firstRowLabel(area: Json): string | undefined {
+  return arr(area.rows)
+    .map((r) => (isObj(r) ? str(r.name) : undefined))
+    .find((name) => !!name);
+}
+
+/** Front to back by printed row letter, A..Z before AA. */
+function compareAreas(a: Json, b: Json): number {
+  const x = firstRowLabel(a);
+  const y = firstRowLabel(b);
+  if (x === undefined || y === undefined) return 0;
+  return x.length - y.length || (x < y ? -1 : x > y ? 1 : 0);
+}
+
+/**
+ * Give every row of every area one core row. Vista restarts `position.row` at 0 in each area, so
+ * areas go behind one another, and a row printed with the same letter in two areas is one row.
+ */
+function stackRows(areas: Json[]): Map<Json, PlacedRow[]> {
+  const placed = new Map<Json, PlacedRow[]>();
+  const rowByLabel = new Map<string, number>();
+  let next = 0;
+  for (const area of [...areas].sort(compareAreas)) {
+    const rows = arr(area.rows)
+      .filter(isObj)
+      .map((r) => {
+        const cells = arr(r.seats).filter(isObj);
+        const pos = cells
+          .map((c) => (isObj(c.position) ? num(c.position.row) : undefined))
+          .find((n) => n !== undefined && n >= 0);
+        return { label: str(r.name) ?? "", cells, pos };
+      });
+    const front = Math.max(...rows.map((r) => r.pos ?? 0), 0);
+    let depth = -1;
+    const local = rows.map((r) => {
+      // A walkway row is sent as position -1: it belongs right behind the row listed before it.
+      depth = r.pos !== undefined ? front - r.pos : depth + 1;
+      return { ...r, depth };
+    });
+    const shared = local.find((r) => r.label && rowByLabel.has(r.label));
+    const offset = shared ? (rowByLabel.get(shared.label) ?? 0) - shared.depth : next;
+    placed.set(
+      area,
+      local.map((r) => {
+        const row = offset + r.depth;
+        if (r.label && !rowByLabel.has(r.label)) rowByLabel.set(r.label, row);
+        next = Math.max(next, row + 1);
+        return { row, cells: r.cells };
+      }),
+    );
+  }
+  return placed;
 }
 
 function parseSeatMap(sessionId: string, raw: unknown): SeatMap {
   const areasRaw = arr(raw).filter(isObj);
   const seats: Seat[] = [];
   const areaSeen = new Map<string, SeatArea>();
+  const rowsByArea = stackRows(areasRaw);
 
   for (const area of areasRaw) {
     const areaCode = str(area.areaCategoryCode) ?? "";
@@ -283,18 +361,11 @@ function parseSeatMap(sessionId: string, raw: unknown): SeatMap {
         kind: mapAreaKind(description),
       });
     }
-    for (const row of arr(area.rows)) {
-      if (!isObj(row)) continue;
-      for (const cellRaw of arr(row.seats)) {
-        if (!isObj(cellRaw)) continue;
-        const cell = cellRaw;
+    for (const { row: coreRow, cells } of rowsByArea.get(area) ?? []) {
+      for (const cell of cells) {
         const status = mapSeatStatus(cell);
-        const pos = isObj(cell.position) ? cell.position : {};
-        const physRow = num(pos.row);
-        const physCol = num(pos.column);
-        // Vista grid: row front->back DESCENDING, column left->right DESCENDING - negate both so
-        // core gets higher=further-back, col increasing left->right (cf. Event/Reading).
-        const coreRow = physRow !== undefined ? -physRow : 0;
+        // Vista counts columns right to left, so negate to make col increase left->right.
+        const physCol = isObj(cell.position) ? num(cell.position.column) : undefined;
         const coreCol = physCol !== undefined ? -physCol : 0;
 
         if (status === "spacer") {
@@ -310,6 +381,7 @@ function parseSeatMap(sessionId: string, raw: unknown): SeatMap {
         }
 
         const seatId = str(cell.seatId) ?? "";
+        const type = seatTypeOf(cell);
         seats.push({
           id: seatId,
           name: seatId || undefined,
@@ -318,21 +390,22 @@ function parseSeatMap(sessionId: string, raw: unknown): SeatMap {
           col: coreCol,
           status,
           areaId: str(cell.areaCategoryCode) ?? areaCode,
-          ...(cell.isRecliner === true || cell.isLounge === true || cell.isSofa === true
-            ? { premium: true }
-            : {}),
-          ...(cell.isWheelChair === true ? { accessible: true } : {}),
-          ...(cell.isDayBed === true || cell.isSofa === true ? { paired: true } : {}),
+          ...(type === "recliner" ? { premium: true } : {}),
+          ...(type === "wheelchair" ? { accessible: true } : {}),
+          ...(type === "daybed" ? { paired: true } : {}),
         });
       }
     }
   }
 
+  // Where two areas share a printed row, each fills the other's seats with gaps: the seat wins.
+  const seatAt = new Set(seats.filter((s) => s.status !== "spacer").map((s) => `${s.row}|${s.col}`));
+
   return {
     chain: "village",
     sessionId,
     areas: [...areaSeen.values()],
-    seats,
+    seats: seats.filter((s) => s.status !== "spacer" || !seatAt.has(`${s.row}|${s.col}`)),
     geometryConfidence: "exact",
   };
 }
