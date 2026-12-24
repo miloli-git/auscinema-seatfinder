@@ -1,6 +1,6 @@
 # Design — "Seats Together" (cached adjacency discovery)
 
-Status: proposed, awaiting build go. 2026-06-24.
+Status: built. Designed 2026-06-24. For how it runs today see [`docs/architecture.md`](../docs/architecture.md).
 
 ## Problem
 Corollary to the live tool: for a movie, find sessions that have **N adjacent seats in the optimal
@@ -71,13 +71,13 @@ Pure DB + cheap compute, no upstream.
 **Own Postgres instance** in the seatfinder compose stack (decided — not shared with PriceWatch; keeps
 `deploy/` "copy + compose up" portable, no cross-stack coupling; the DB is a rebuildable cache so
 durability needs are low). Added to `deploy/docker-compose.yml`:
-- `db` (`postgres:16-alpine`): `POSTGRES_DB/USER/PASSWORD` from `.env`; named volume `pgdata` on the
-  raptor pool; **internal compose network only — not published, not tunneled.**
+- `db` (`postgres:16-alpine`): `POSTGRES_DB/USER/PASSWORD` from `.env`; named volume `pgdata`;
+  **internal compose network only — not published, not tunneled.**
 - `ingester` worker (same image as `api`): `DATABASE_URL=postgres://seatfinder:…@db:5432/seatfinder`;
-  watcher-style `watch` loop (or NAS cron), cadence per-watch (default hourly).
+  watcher-style `watch` loop (or host cron), cadence per-watch (default hourly).
 - `api` gains the same `DATABASE_URL` + `depends_on: [db]`.
 
-Deploys on the NAS behind the existing tunnel; only `web` (9015) stays public.
+Deploys behind a tunnel; only `web` is public.
 
 ## Phasing (tests at each step)
 1. **Core** — `findAdjacentBlocks` + unit tests (true-geometry + index-geometry + aisle-break cases).
@@ -86,7 +86,7 @@ Deploys on the NAS behind the existing tunnel; only `web` (9015) stays public.
 3. **API** — `/together` + `/catalog` over the DB; tests against a seeded DB.
 4. **Web** — "Seats Together" mode: catalog pickers, instant results, open -> live `/seatmap` confirm
    with the block highlighted, "as of" stamp.
-5. **Deploy** — Postgres + ingester in compose on NAS, schedule, live verify (browser smoke).
+5. **Deploy** — Postgres + ingester in compose, schedule, live verify (browser smoke).
 
 ## Decisions (locked)
 - **DB: own Postgres instance** in the seatfinder stack (not shared) — see Infra.
@@ -99,7 +99,7 @@ Deploys on the NAS behind the existing tunnel; only `web` (9015) stays public.
 
 Supersedes the "ranked list" sketch in Phasing step 4. Driven by the real use case.
 
-**Use case (Milo):** "The Odyssey at IMAX, ~3 weeks out, sold out with good seats near-term.
+**Use case:** "The Odyssey at IMAX, ~3 weeks out, sold out with good seats near-term.
 Scan forward for a date+session that works AND sideways to alternative cinemas, and decide both
 at once — around weekday work, coordinatable with friends."
 
@@ -126,12 +126,12 @@ sessions that matched the movie but have no block (current `/together` drops the
 change → its own issue, sequenced **after ST-0 (#35), before ST-4 (#29)**.
 
 **Smoke/test = hybrid:** unattended dual-harness smokes against a **local seeded pg** with deterministic
-fixtures (catalog / together / seatmap incl. a sold-out cell); **one live-NAS browser smoke** as the
-post-deploy final gate after ST-0 refresh. (Overrides the earlier "point at NAS" choice, per Codex review.)
+fixtures (catalog / together / seatmap incl. a sold-out cell); **one live browser smoke** as the
+post-deploy final gate after ST-0 refresh.
 
 ## Future (captured, NOT v1)
 - **Cross-chain search by movie title** — sweep cinemas across Event + Hoyts + Reading + Village for one
-  title (today `/together` is single-chain; cross-chain matching by title is the expansion). Milo flagged
-  this as a wanted next step (2026-06-25).
+  title (today `/together` is single-chain; cross-chain matching by title is the expansion). Wanted as the
+  next step (2026-06-25).
 - Server-side `format` / time filters on `/together` (v1 does these client-side).
 - Progressive picker narrowing once watch count grows.

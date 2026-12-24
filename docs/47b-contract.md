@@ -1,6 +1,6 @@
 # #47b — `GET /availability` contract (date-availability module)
 
-Locked spec: `docs/v1-close-plan.md` Slice 4. Scope decision: `gh issue view 47` comment
+Scope decision: `gh issue view 47` comment
 "Build-plan revision (2026-07-02)" — Together-only, single `party`, no live scan, ever. Plugs into
 the 47a surface: `docs/47a-contract.md` (`/options`, `/catalog`, `apps/web/src/movies/*`). Serves the
 canonical Odyssey acceptance gate, `gh issue view 54`: "find me 2 good seats at IMAX for The Odyssey,

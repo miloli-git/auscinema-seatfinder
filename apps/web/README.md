@@ -1,64 +1,42 @@
 # @auscinema/web
 
-Seat-finder SPA (Vite + React + TypeScript). Ranks Event Cinemas sessions by the
-best available seat for your preferences, then deep-links into the chain's own
-booking flow. It does **not** book - booking is the link out.
+The website: Vite, React and TypeScript. It finds sessions and seats, then links to the cinema's own
+booking page. It never books.
 
 ## Run it locally
 
-1. **Start the API** (`packages/api`) from the repo root:
+From the repo root, start the API in one terminal:
 
-   ```sh
-   npm install
-   npm run build -w @auscinema/api
-   PORT=3001 node packages/api/dist/index.js
-   ```
-
-2. **Point the web app at it.** The dev/preview server proxies the API routes
-   (`/cinemas`, `/sessions`, `/seatmap`, `/best`, `/healthz`) to the API, so no
-   CORS config is needed on the API. Defaults target `http://localhost:3001`.
-   Override only if your API runs elsewhere:
-
-   ```sh
-   cp apps/web/.env.example apps/web/.env
-   # VITE_DEV_API_TARGET=http://localhost:3001   # where the proxy forwards
-   # VITE_API_BASE=                              # empty = same-origin via proxy
-   ```
-
-   To skip the proxy and hit a CORS-enabled API directly, set `VITE_API_BASE` to
-   its absolute URL.
-
-3. **Start the dev server:**
-
-   ```sh
-   npm run dev -w @auscinema/web
-   # http://localhost:5173
-   ```
-
-For a production build / preview:
-
-```sh
-npm run build -w @auscinema/web     # tsc --noEmit + vite build -> apps/web/dist
-npm run preview -w @auscinema/web   # serves the build on :4173
+```bash
+npm ci
+npm run build -w @auscinema/api
+PORT=3001 node packages/api/dist/index.js
 ```
 
-## Using it
+Then the site in another, at <http://localhost:5173>:
 
-- Enter a **movie ID**, one or more **cinema IDs** (comma-separated; or pick from
-  the cinema dropdown which is populated from `GET /cinemas`), and a **date**.
-- Tune seat preferences: **target depth** (front→back), **centrality vs depth**
-  weighting, **seat classes**, and **avoid paired seats**.
-- Submit to call `GET /best`. Sessions render ranked by best-seat score. An
-  optional **From/To time window** filters the list client-side.
-- Click a session to load `GET /seatmap` and render the auditorium: seats are
-  shaded by score (brighter = better), sold seats are dimmed, structural spacers
-  are gaps, and the top picks are starred.
-- **Book on Event Cinemas** opens the session's `bookingUrl` in a new tab.
+```bash
+npm run dev -w @auscinema/web
+```
 
-Fixture to try: movie `19797`, cinema `58`.
+The film list and Seats Together read the Postgres cache, so they need `DATABASE_URL` set for the API and
+a filled database. Without one, **Best seat** still works, because it reads the cinemas live. To fill a
+database, run the Compose stack from the [main README](../../README.md#run-it).
 
-## Config
+## Settings
 
-| Var             | Default                 | Purpose            |
-| --------------- | ----------------------- | ------------------ |
-| `VITE_API_BASE` | `http://localhost:3001` | Seat-finder API URL |
+Copy `.env.example` to `.env` in this folder to change them.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `VITE_API_BASE` | empty | Empty sends API calls to the same address, which the dev server passes on. Set a full URL only if that API allows cross-origin requests. |
+| `VITE_DEV_API_TARGET` | `http://localhost:3001` | Where the dev and preview servers pass API calls on to |
+
+## Check it
+
+```bash
+npm test -w @auscinema/web          # unit and component tests
+npm run typecheck -w @auscinema/web
+npm run test:e2e -w @auscinema/web  # browser tests with saved answers; PW_PORT changes the port (4173)
+npm run build -w @auscinema/web     # production build in apps/web/dist
+```

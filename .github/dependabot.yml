@@ -1,0 +1,23 @@
+version: 2
+
+# One pull request a month across both ecosystems. Security fixes arrive separately, as needed.
+multi-ecosystem-groups:
+  monthly:
+    schedule:
+      interval: monthly
+      timezone: Australia/Sydney
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: monthly
+    # One breaking major would hold up every other update in the shared pull request.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: monthly

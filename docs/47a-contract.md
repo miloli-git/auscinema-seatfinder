@@ -1,7 +1,7 @@
 # #47a — `/options` + `/catalog` contract (movie-forward entry, first slice)
 
 Handed to two builder agents (API, web) who do not talk to each other. Read this file fully before
-starting either side. Locked spec: `docs/v1-close-plan.md` Slice 3. Reference: `design/journey/04-wireframes-c1-c2.md`.
+starting either side. Scope: issue #47. Reference: `design/journey/04-wireframes-c1-c2.md`.
 
 ## 0. What exists today (read before objecting to a decision below)
 
