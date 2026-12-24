@@ -5,6 +5,37 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-24
+
+**Choose a cinema and your party on the first page, and see what is on there and which sessions still
+have good seats.** Choose a session to open its seat map.
+
+### Added
+- The covered cinemas are buttons at the top of the film list, with your party below them. Choose one to
+  see its films, those with good seats first.
+- Each film says how many of its sessions there have good seats for your party together, and lists the
+  next five with day, time, format and score. If only one film is on, it lists up to twelve.
+- A film with none says "No good seats left", or "No good seats when last checked" if a check is old. You
+  can still open all its sessions.
+- The film list has its own link, so you can save or share a cinema and party, such as
+  `/?cinema=event:96&party=2`.
+
+### Changed
+- Your cinema, party and minimum score stay as you move between the film list, a film and Search another
+  cinema.
+- With a cinema chosen, a film names it under the title, with "See all cinemas" beside it.
+- A rare seats card opens with its own cinema chosen. With a cinema chosen on the film list, only its rare
+  seats show, below the films.
+- On phones and tablets, closing a seat map opened from the film list returns you to the same place in the
+  list.
+- The film list keeps its place, search text and order while you look at a film.
+
+### Good to know
+- Scores in the list are from the last time each session was checked, and the page shows the age of the
+  oldest check. The seat map is live, so its score can differ.
+- For self-hosters: update the web and API together. The new page needs the new API. There is no
+  database change.
+
 ## [2.1.0] - 2026-12-24
 
 **Seats at the edge and in the front row no longer score as good seats, and you can now look at one
@@ -171,7 +202,8 @@ The Odyssey at IMAX Sydney, where the page and a separate command-line tool gave
   seatfinder.miloli.org; per-IP rate limiting protecting upstream chain endpoints (#9).
 - CI: workspace tests + the web app's exact Docker typecheck (#71).
 
-[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.1.0...main
+[Unreleased]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.2.0...main
+[2.2.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/miloli-git/auscinema-seatfinder/compare/v1.0.0...v1.1.0
