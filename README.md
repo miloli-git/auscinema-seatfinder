@@ -17,6 +17,7 @@ Event, Hoyts, Reading and Village in Australia, then sends you to the cinema's o
   [How scoring works](docs/scoring.md).
 - Pick a film and a day. Each cinema shows its best time for your party first. Sort by best seats, best
   screen, soonest, or most of your group together, and give each day its own headcount if you need to.
+- "Copy link" gives you an address that opens the same film, day, party, sort and seat map for anyone.
 - Pick a time to see its seats, with the best one outlined, or the best block for your party.
 - Search results come from a cache and say how old they are. The seat map is read live from the cinema
   before you book.
@@ -88,7 +89,7 @@ pull request, read [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security pr
 | [`packages/watcher`](packages/watcher/README.md) | Optional alerts when a seat opens or a session is listed |
 | `deploy`, `db` | The Compose stack and the database schema |
 
-More reading: [architecture](docs/architecture.md), [the chains' endpoints](docs/endpoints.md) and the
+More reading: [architecture](docs/architecture.md), [links to a view](docs/links.md), [the chains' endpoints](docs/endpoints.md) and the
 [changelog](CHANGELOG.md).
 
 ## How it was built

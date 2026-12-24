@@ -6,6 +6,7 @@ import { SeatMapView } from "./components/SeatMapView";
 import { SiteFooter } from "./components/SiteFooter";
 import { StickyBook } from "./components/StickyBook";
 import { MovieFirstView } from "./movies/MovieFirstView";
+import { pushPage, SEARCH_VIEW, stepUp } from "./movies/useLink";
 import { fetchBest, fetchSeatMap, type ScoringParams } from "./api";
 import type { BestResponse, ScoredSeatMap, Session } from "./types";
 import { chainLabel, formatLabel, formatTime, largeFormatOnly, withinWindow } from "./format";
@@ -22,8 +23,10 @@ function scoringOf(v: FormValues): ScoringParams {
 
 type Mode = "films" | "search";
 
+const modeInAddress = (): Mode => (window.location.search === SEARCH_VIEW ? "search" : "films");
+
 export function App() {
-  const [mode, setMode] = useState<Mode>("films");
+  const [mode, setMode] = useState<Mode>(modeInAddress);
   const [values, setValues] = useState<FormValues>(DEFAULTS);
   const [result, setResult] = useState<BestResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -140,11 +143,25 @@ export function App() {
   };
 
   const searchHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const openSearch = (): void => {
+  const showSearch = (): void => {
     flushSync(() => setMode("search"));
     document.documentElement.scrollTop = 0;
     searchHeadingRef.current?.focus({ preventScroll: true });
   };
+  const openSearch = (): void => {
+    pushPage(SEARCH_VIEW);
+    showSearch();
+  };
+  const openFilms = (): void => {
+    if (stepUp()) return;
+    pushPage("");
+    setMode("films");
+  };
+  useEffect(() => {
+    const onPop = (): void => (modeInAddress() === "search" ? showSearch() : setMode("films"));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const sel = selectedRanked?.session;
 
@@ -164,7 +181,7 @@ export function App() {
       {mode === "search" && (
         <>
       <div className="movieforward__head searchhead">
-        <button type="button" className="btn btn--ghost" onClick={() => setMode("films")}>
+        <button type="button" className="btn btn--ghost" onClick={openFilms}>
           ← Films
         </button>
         <h2 className="movieforward__title" tabIndex={-1} ref={searchHeadingRef}>
