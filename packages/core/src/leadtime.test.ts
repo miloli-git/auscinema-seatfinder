@@ -75,7 +75,7 @@ describe("buildLeadTimeReport", () => {
     assert.equal(report.earliest?.sessionId, "with-block-evening");
     assert.equal(report.earliestLeadDays, 3);
     assert.equal(report.earliest?.hasQualifyingPair, true);
-    assert.equal(report.earliest?.bestPairScore, 91);
+    assert.equal(report.earliest?.bestPairScore, 89);
     assert.deepEqual(report.earliest?.bestPairSeatIds, ["K14", "K15"]);
   });
 
@@ -138,7 +138,7 @@ describe("buildLeadTimeReport", () => {
         {
           sessionId: "has-blocks",
           hasQualifyingPair: true,
-          bestPairScore: 94,
+          bestPairScore: 92,
           bestPairSeatIds: ["G18", "G19"],
         },
         {
@@ -235,7 +235,7 @@ describe("buildLeadTimeReport", () => {
 
     assert.equal(report.earliest?.sessionId, "odyssey-preview-wide-open");
     assert.equal(report.earliestLeadDays, 3);
-    assert.equal(report.earliest?.bestPairScore, 93);
+    assert.equal(report.earliest?.bestPairScore, 90);
     assert.deepEqual(report.earliest?.bestPairSeatIds, ["L20", "L21"]);
     assert.equal(report.busiest?.sessionId, "odyssey-opening-night-near-sold-no-pair");
     assert.equal(report.busiest?.hasQualifyingPair, false);

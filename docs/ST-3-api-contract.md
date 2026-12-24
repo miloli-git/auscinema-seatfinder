@@ -11,7 +11,7 @@ adjacency.
 1. `/together` and `/catalog` are **pure DB + cheap compute — NO upstream chain calls** (no adapter
    `listSessions`/`getSeatMap`). They read only `sessions` + `session_seats`.
 2. `/seatmap` (and `/best`, `/sessions`, `/cinemas`, `/movies`, `/healthz`) are **UNCHANGED**.
-3. Ranking order for `/together` results: **best block `avgScore` DESC, then earliest `startTime` ASC**
+3. Ranking order for `/together` results: **best block `minScore` DESC, then earliest `startTime` ASC**
    (nulls last), then session `id` ASC as a final stable tiebreak.
 4. Empty result is a **200** with `results: []` (never 404, never 500).
 5. All dynamic SQL filters are **parameterised** ($1…). No string-interpolated user values. Column
@@ -139,7 +139,7 @@ no upstream.
 3. `/together` happy path: a seeded session with a contiguous in-zone pair returns one result whose
    `block.seatIds` are the adjacent seats, `block.avgScore`/`minScore` correct, `fetchedAt` present,
    `party`/`minScore` echoed, `count === results.length`.
-4. Ranking: two qualifying sessions ordered by block `avgScore` DESC; tie on avg broken by earliest
+4. Ranking: two qualifying sessions ordered by block `minScore` DESC; tie on it broken by earliest
    `startTime` ASC.
 5. Multi-cinema: `cinemaIds=a,b` returns results from both; a third cinema's session is excluded.
 6. Date-range boundaries: `dateFrom`/`dateTo` are **inclusive**; a session exactly on each bound is

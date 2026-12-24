@@ -621,6 +621,21 @@ input[type="checkbox"] {
 .scorepill[data-band="good"] span {
   color: var(--sw-good-fg);
 }
+.scorepill[data-band="ok"] {
+  background: var(--sw-ok-bg);
+  border-color: transparent;
+}
+.scorepill[data-band="ok"] b,
+.scorepill[data-band="ok"] span {
+  color: var(--sw-ok-fg);
+}
+.scorepill[data-band="weak"] {
+  background: var(--sw-weak-bg);
+}
+.scorepill[data-band="weak"] b,
+.scorepill[data-band="weak"] span {
+  color: var(--sw-weak-fg);
+}
 .sess__time {
   font-family: var(--geo);
   font-size: var(--t-md);
@@ -852,8 +867,9 @@ input[type="checkbox"] {
 .seat[data-q="ok"] {
   background: var(--q-ok);
 }
+/* Free but not worth choosing: an empty outline, where a sold seat is filled and hatched. */
 .seat[data-q="weak"] {
-  background: var(--q-weak);
+  border-color: var(--q-weak);
 }
 /* Sold: dark base + diagonal hatch — a non-color cue (PR #83 review) so a sold seat can never be
  * confused with a weak-but-bookable one, which shares the low end of the luminance ramp. */

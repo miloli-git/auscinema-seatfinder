@@ -28,16 +28,24 @@ export function pickFor(scored: readonly ScoredSeat[], party: number, minScore: 
   )[0];
   if (!block) return null;
   const byId = new Map(scored.map(({ seat }) => [seat.id, seat]));
-  return { seats: block.seatIds.map((id) => byId.get(id)!), score: block.avgScore };
+  return { seats: block.seatIds.map((id) => byId.get(id)!), score: block.minScore };
 }
 
 const seatName = (s: Seat): string => s.name ?? `${s.rowLabel}${s.col}`;
 
-export function pickLabel(pick: SeatPick | null, party: number, minScore: number): string {
+/** The line above the map. When no seat is worth outlining, it still names the best one left. */
+export function pickLabel(
+  scored: readonly ScoredSeat[],
+  pick: SeatPick | null,
+  party: number,
+  minScore: number,
+): string {
   if (party <= 1) {
-    return pick
-      ? `Best seat: ${seatName(pick.seats[0]!)}, score ${pick.score}`
-      : `No free seat scores ${BEST_PICK_MIN_SCORE} or more right now`;
+    if (pick) return `Best seat: ${seatName(pick.seats[0]!)}, score ${pick.score}`;
+    const left = [...scored].sort((a, b) => b.score - a.score)[0];
+    return left
+      ? `No good seat is free right now. The best one left is ${seatName(left.seat)}, score ${left.score}`
+      : "No free seats right now";
   }
   if (!pick) return `No ${party} free seats together score ${minScore} or more right now`;
   return `Best ${party} together: ${seatName(pick.seats[0]!)} to ${seatName(pick.seats.at(-1)!)}, score ${pick.score}`;

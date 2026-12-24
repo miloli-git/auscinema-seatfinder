@@ -23,11 +23,11 @@ Barrel re-exports from `src/index.ts` (`types`, `adapter`, `scoring`, `blocks`, 
 ### Scoring (`src/scoring.ts`)
 Pure functions, geometry from the `SeatMap` (real seats only; spacers dropped):
 - `scoreSeat(seat, map, pref?) → number` — 0–100 for one seat. Gate on availability + allowed area
-  kinds, then weighted depth penalty (`|depth − targetDepth|`) + centrality penalty (distance from
-  row centre). `SeatPreference` defaults: `targetDepth 0.65`, `depthWeight 0.5`,
-  `centralityWeight 0.5`. Post-geometry, a per-kind class cap is applied (#90): `frontsection`
-  areas are capped at 45 (below the web "good" band) since the view is compromised regardless of
-  geometry; no other kind is modified yet — premium-kind bonuses are deferred.
+  kinds, then depth times side position, so neither can rescue the other. `SeatPreference` defaults:
+  `targetDepth 0.65`, `depthWeight 0.5`, `centralityWeight 0.5`. `frontsection` areas are capped at 45.
+- `scorePosition(seat, room, ownRow, pref?) → number` — the curve alone, from a row, a column, the
+  size of the room and the ends of the seat's own row.
+- `DEFAULT_MIN_SCORE` — 74, what counts as a good seat. `SCORE_VERSION` — stored with cached scores.
 - `isSeatEligible(seat, map, pref?) → boolean` — the gate alone.
 - `rankSeats(map, pref?) → ScoredSeat[]` — eligible seats, best-first.
 - `scoreAvailableSeats(map, pref?) → ScoredSeat[]` — all available seats scored, best-first (used
@@ -40,8 +40,8 @@ See [`../../docs/scoring.md`](../../docs/scoring.md) for the model.
 - `findAdjacentBlocks(seats, { minScore, size }) → SeatBlock[]` — given the available, scored seats
   of a session, finds the best contiguous run of `size` seats per row where every seat is in-zone
   (`score >= minScore`). Walks each row by ascending `col`; a break is a column gap (sold/aisle, so
-  absent from input) or a below-threshold seat. Returns blocks sorted best-first (avgScore desc,
-  then row, then startCol). Geometry-agnostic — works for true-coordinate chains and Hoyts'
+  absent from input) or a below-threshold seat. A block is worth its
+  poorest seat: returns blocks sorted best-first (minScore desc, then avgScore, row and startCol). Geometry-agnostic — works for true-coordinate chains and Hoyts'
   index-order columns alike (Hoyts adjacency is approximate). Inputs are `BlockSeat`, outputs
   `SeatBlock` (`{ row, rowLabel, startCol, seatIds, avgScore, minScore }`).
 

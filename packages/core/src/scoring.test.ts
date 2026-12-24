@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Seat, SeatMap } from "./types.ts";
-import { scoreSeat, rankSeats, bestSeatScore, isSeatEligible, scoreAvailableSeats } from "./scoring.ts";
+import { scoreSeat, rankSeats, bestSeatScore, isSeatEligible, scoreAvailableSeats, scorePosition, DEFAULT_MIN_SCORE } from "./scoring.ts";
 
 /**
  * Build a synthetic 5-row x 5-col auditorium (rows 0..4 front->back, cols 0..4 left->right).
@@ -159,4 +159,50 @@ test("rankSeats returns available seats best-first", () => {
   for (let i = 1; i < ranked.length; i++) {
     assert.ok(ranked[i - 1]!.score >= ranked[i]!.score);
   }
+});
+
+const WIDE = { minRow: 0, maxRow: 20, minCol: 0, maxCol: 40 };
+const FULL_ROW = { minCol: 0, maxCol: 40 };
+const IDEAL_ROW = 13;
+const at = (row: number, col: number, pref?: Parameters<typeof scorePosition>[3]) =>
+  scorePosition({ row, col }, WIDE, FULL_ROW, pref);
+
+test("in the best row of a wide room the score holds in the middle and falls to nothing at the wall", () => {
+  assert.equal(at(IDEAL_ROW, 20), 100);
+  assert.ok(at(IDEAL_ROW, 26) >= 85, "edge of the middle third");
+  assert.ok(at(IDEAL_ROW, 30) <= 60, "halfway to the wall");
+  assert.ok(at(IDEAL_ROW, 35) <= 30, "start of the outer quarter");
+  assert.ok(at(IDEAL_ROW, 40) <= 10, "at the wall");
+});
+
+test("the centre of the front row is poor and the centre of the back row is fair", () => {
+  assert.ok(at(0, 20) <= 35);
+  assert.ok(at(20, 20) >= 65 && at(20, 20) < DEFAULT_MIN_SCORE);
+});
+
+test("a row cut short on one side is judged from the middle of the room, not its own", () => {
+  const shifted = { minCol: 0, maxCol: 24 };
+  const score = (col: number) => scorePosition({ row: IDEAL_ROW, col }, WIDE, shifted);
+  assert.ok(score(3) < 20, "at the wall of the room");
+  assert.ok(score(24) >= 85, "the end of its row, but near the middle of the room");
+  assert.equal(score(16), score(24), "the same distance either side of the middle");
+});
+
+test("a short row in the middle of a wide room is judged by the room, not by its own ends", () => {
+  const short = { minCol: 11, maxCol: 29 };
+  const score = (col: number) => scorePosition({ row: IDEAL_ROW, col }, WIDE, short);
+  assert.ok(at(IDEAL_ROW, 27) - score(27) <= 12, "near the end of the short row");
+  assert.ok(score(29) >= 40, "its last seat, not halfway to the wall");
+});
+
+test("in a six-seat row even the end seats are not an edge", () => {
+  const room = { minRow: 0, maxRow: 3, minCol: 0, maxCol: 5 };
+  for (let col = 0; col <= 5; col++) assert.ok(scorePosition({ row: 2, col }, room, room) >= DEFAULT_MIN_SCORE);
+  assert.ok(scorePosition({ row: 0, col: 2 }, room, room) < DEFAULT_MIN_SCORE, "the front row still is");
+});
+
+test("a weight of zero ignores that part, and two zeros mean the default", () => {
+  assert.equal(at(IDEAL_ROW, 0, { centralityWeight: 0 }), 100);
+  assert.equal(at(0, 20, { depthWeight: 0 }), 100);
+  assert.equal(at(5, 30, { depthWeight: 0, centralityWeight: 0 }), at(5, 30));
 });

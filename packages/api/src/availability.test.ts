@@ -62,7 +62,7 @@ describe("buildAvailabilityDates — §8 contract integration fixture (pure, no 
     // 2026-07-14 (today): total_seats=120, seats_available=8, no run of 3 -> soldHeldPct 93 ->
     // 93 >= 90 threshold -> sold-held-now (not no-qualifying-block).
     row({ id: "s-today", date: "2026-07-14", totalSeats: 120, availableSeats: 8, fetchedAt: "2026-07-14T02:45:00.000Z" }),
-    // 2026-07-16: Event IMAX qualifying party-3 block avgScore 91, soldHeldPct 42 -> good-block.
+    // 2026-07-16: Event IMAX qualifying party-3 block, poorest seat 90, soldHeldPct 42 -> good-block.
     row({ id: "s-jul16-event", date: "2026-07-16", totalSeats: 200, availableSeats: 116, fetchedAt: "2026-07-14T02:45:00.000Z" }),
     // 2026-07-16: Village Vmax, no qualifying block, but doesn't override the date's good-block
     // state (>=1 qualifying session that date is enough per §3).
@@ -79,7 +79,7 @@ describe("buildAvailabilityDates — §8 contract integration fixture (pure, no 
   const seatsBySession = new Map<string, BlockSeat[]>([
     // s-today: 8 isolated (non-adjacent) available seats, no run of 3.
     ["s-today", seats([{ col: 1, score: 90 }, { col: 3, score: 90 }, { col: 5, score: 90 }, { col: 7, score: 90 }]).concat(filler(4))],
-    // s-jul16-event: a qualifying contiguous run of 3, avgScore 91.
+    // s-jul16-event: a qualifying contiguous run of 3, poorest seat 90.
     ["s-jul16-event", seats([{ col: 1, score: 90 }, { col: 2, score: 91 }, { col: 3, score: 92 }]).concat(filler(113))],
     // s-jul16-village: only 2 in-zone seats, not adjacent to a 3rd -> no qualifying block.
     ["s-jul16-village", seats([{ col: 1, score: 80 }, { col: 2, score: 80 }]).concat(filler(8))],
@@ -125,10 +125,10 @@ describe("buildAvailabilityDates — §8 contract integration fixture (pure, no 
     assert.equal(d.bestBlockScore, null);
   });
 
-  test("good-block: earliest qualifying date, bestBlockScore = best avgScore across that date's sessions", () => {
+  test("good-block: earliest qualifying date, bestBlockScore = best block score across that date's sessions", () => {
     const d = byDate.get("2026-07-16")!;
     assert.equal(d.state, "good-block");
-    assert.equal(d.bestBlockScore, 91);
+    assert.equal(d.bestBlockScore, 90);
     assert.equal(d.leadDays, 2);
     // soldHeldPct aggregates BOTH sessions that date: total=300, taken=(200-116)+(100-10)=174 -> 58%.
     assert.equal(d.soldHeldPct, 58);
@@ -628,7 +628,7 @@ test(
       ...[7, 9, 11, 13, 15].map((col) => ({ seatId: `t-col${col}`, col, score: 90 })),
     ]);
 
-    // T+2: Event IMAX qualifying party-3 block avgScore 91, soldHeldPct 42 -> good-block.
+    // T+2: Event IMAX qualifying party-3 block, poorest seat 90, soldHeldPct 42 -> good-block.
     await insertSession({
       id: "avail-jul16-event",
       date: tPlus2,
@@ -691,7 +691,7 @@ test(
     assert.equal(byDate.get(today)!.bestBlockScore, null);
 
     assert.equal(byDate.get(tPlus2)!.state, "good-block");
-    assert.equal(byDate.get(tPlus2)!.bestBlockScore, 91);
+    assert.equal(byDate.get(tPlus2)!.bestBlockScore, 90);
     assert.equal(byDate.get(tPlus2)!.leadDays, 2);
 
     assert.equal(byDate.get(tPlus3)!.soldHeldPct, null);

@@ -93,28 +93,22 @@ export function chainLabel(chain: Chain): string {
   return CHAIN_LABEL[chain];
 }
 
-/** Session score pill band (3 readable tiers for the ranked rail). */
-export function scoreBand(score: number): "elite" | "great" | "good" {
-  if (score >= 85) return "elite";
-  if (score >= 70) return "great";
-  return "good";
-}
+/** The lowest score called a good seat. Mirrors DEFAULT_MIN_SCORE in packages/core/src/scoring.ts. */
+export const DEFAULT_MIN_SCORE = 74;
 
 /**
- * #91: score floor for best-pick outlines - shared so a "best pick" can never be worse than the
- * heatmap's own "good" band. Without it, a near-sellout's best seats include ones nobody would call
- * good, such as #90's front-section seats. Applied in seatPick.ts.
+ * The lowest score to outline as a pick: in the best row, about halfway from the centre to the wall.
+ * It sits above the front-section cap of 45 and every seat in the outer quarter of a wide row.
  */
 export const BEST_PICK_MIN_SCORE = 58;
 
 /**
- * Seat-quality bucket for the heatmap. Five discrete steps read far better than a continuous
- * blue->green lerp (the v0 problem: every available seat looked the same green). Maps to the
- * --q-* tokens via a `data-q` attribute.
+ * The five steps of the seat ramp. In the best row of a wide room, elite is the middle third, great
+ * the middle two fifths, and the outer quarter is always weak. So is the front row.
  */
 export function seatQuality(score: number): "elite" | "great" | "good" | "ok" | "weak" {
   if (score >= 88) return "elite";
-  if (score >= 74) return "great";
+  if (score >= DEFAULT_MIN_SCORE) return "great";
   if (score >= BEST_PICK_MIN_SCORE) return "good";
   if (score >= 40) return "ok";
   return "weak";

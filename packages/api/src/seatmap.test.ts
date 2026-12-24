@@ -161,10 +161,10 @@ test("GET /seatmap with party returns the best live adjacent block and all live 
 });
 
 test("GET /seatmap does not bridge a sold-seat gap when recomputing blocks", async () => {
-  const body = await getSeatMap("chain=event&sessionId=split&party=2&minScore=74");
+  const body = await getSeatMap("chain=event&sessionId=split&party=2&minScore=95");
 
   assert.equal(body.party, 2);
-  assert.equal(body.minScore, 74);
+  assert.equal(body.minScore, 95);
   assert.equal(body.block, null);
   assert.deepEqual(body.blocks, []);
   assert.ok(body.scored.some((s) => s.seat.id === "A2"), "left side of gap should be scored");

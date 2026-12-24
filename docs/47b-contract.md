@@ -67,7 +67,7 @@ interface AvailabilityDate {
   date: string;               // YYYY-MM-DD
   state: "good-block" | "no-qualifying-block" | "sold-held-now" | "stale" | "not-cached";
   leadDays: number;            // whole days from Sydney-today to `date`, >= 0 (buildLeadTimeReport's leadDays)
-  bestBlockScore: number | null;   // avgScore of the best `party`-size block THIS DATE, across all its
+  bestBlockScore: number | null;   // poorest seat of the best `party`-size block THIS DATE, across all its
                                     // sessions/cinemas; null unless state === "good-block"
   soldHeldPct: number | null;      // see §4 — schema-dependent; null when not derivable (see §4.3)
   asOf: string | null;              // ISO UTC — freshest fetched_at among this date's sessions; null for not-cached
@@ -141,7 +141,7 @@ package owns Postgres.
 
 | State | Condition | Notes |
 |---|---|---|
-| `good-block` | At least one session that date has `findAdjacentBlocks(seats, {minScore, size: party}).length > 0` | `bestBlockScore` = best `avgScore` across that date's qualifying sessions |
+| `good-block` | At least one session that date has `findAdjacentBlocks(seats, {minScore, size: party}).length > 0` | `bestBlockScore` = best block `minScore` across that date's qualifying sessions |
 | `no-qualifying-block` | ≥1 session cached that date, but none has a `party`-size block ≥ `minScore` | Distinct from `sold-held-now`: this state doesn't require the date to be highly sold — it may have plenty of available seats that just aren't in one contiguous in-zone run of size `party` (e.g. all singles/pairs, no run of 3 for a party of 3) |
 | `sold-held-now` | ≥1 session cached that date, no qualifying block, AND aggregate `soldHeldPct` (§4) for the date is at or above a "highly sold" threshold | Threshold: `AVAILABILITY_SOLD_HELD_THRESHOLD_PCT` env, default **90** (a date where 90%+ of sellable capacity is gone reads as "sold/held now" rather than the more generic "no qualifying block," per the copy discipline in §5). Below the threshold with no qualifying block → falls through to `no-qualifying-block`, not this state. |
 | `stale` | The date's freshest session `fetched_at` is older than its **tier's** staleness threshold — see §3.2 (#86 fix, 2026-07-06; superseded the original fixed `freshnessStaleMs()` gate) | Takes priority over `good-block`/`no-qualifying-block`/`sold-held-now` in the state-selection order below — a stale row shouldn't claim `good-block` confidently even if the last-known data had one |
@@ -404,8 +404,8 @@ framing. Seed data (conceptually):
   state resolves to **`sold-held-now`** instead (state-selection order, §3), not
   `no-qualifying-block` — exercises the threshold boundary.
 - **2026-07-16:** two sessions (Event IMAX, Village Vmax). Event has a qualifying party-3 block
-  (avgScore 91); this date's `total_seats` and `session_seats` row counts give `soldHeldPct = 42`. → `good-block`,
-  `bestBlockScore = 91`, `earliest`/`earliestLeadDays = 2`.
+  (seats 90, 91, 92); this date's `total_seats` and `session_seats` row counts give `soldHeldPct = 42`. → `good-block`,
+  `bestBlockScore = 90`, `earliest`/`earliestLeadDays = 2`.
 - **2026-07-17:** one session, `total_seats = NULL` (pre-migration row, not yet refreshed) →
   `soldHeldPct: null` in the response regardless of its block state — exercises §4.3.
 - **2026-07-14 through 2026-07-30 minus the above:** remaining dates with zero cached sessions but

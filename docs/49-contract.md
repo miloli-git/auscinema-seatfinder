@@ -52,7 +52,7 @@ export interface SessionTimelineEntry {
   availableSeats: number;
   soldPct: number;             // round(100 * (total - available) / total); 0 when totalSeats <= 0
   hasQualifyingPair: boolean;  // blocks.length > 0
-  bestPairScore: number | null;     // blocks[0].avgScore ?? null
+  bestPairScore: number | null;     // blocks[0].minScore ?? null
   bestPairSeatIds: string[] | null; // blocks[0].seatIds ?? null
 }
 

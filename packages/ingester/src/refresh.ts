@@ -40,7 +40,7 @@ const MS_PER_DAY = 86_400_000;
 const DEFAULT_CONCURRENCY = 4;
 
 /** Deterministic, documented advisory-lock key for the refresh tick (#30 P30.1). */
-const ADVISORY_LOCK_KEY = 30_300_101;
+export const ADVISORY_LOCK_KEY = 30_300_101;
 
 /** Australia/Sydney calendar date "YYYY-MM-DD" for a true UTC instant. */
 function sydneyDate(instant: Date): string {

@@ -30,7 +30,7 @@ export interface SeatBlock {
   seatIds: string[];
   /** Mean score across the block, rounded. */
   avgScore: number;
-  /** Lowest seat score in the block (every seat is >= the requested minScore). */
+  /** Lowest seat score in the block, and the score to show for it. */
   minScore: number;
 }
 
@@ -43,7 +43,8 @@ export interface BlockOptions {
 
 /**
  * Find the best contiguous, all-in-zone block of `size` seats per run, across all rows.
- * Returns blocks sorted best-first (avgScore desc, then row, then startCol). Empty when no row has
+ * A block is worth its poorest seat, so good seats cannot hide an edge one. Returns blocks sorted
+ * best-first (minScore desc, then avgScore, row and startCol). Empty when no row has
  * a qualifying run. Mirrors packages/core/src/blocks.ts exactly.
  */
 export function findAdjacentBlocks(seats: readonly BlockSeat[], opts: BlockOptions): SeatBlock[] {
@@ -87,31 +88,31 @@ export function findAdjacentBlocks(seats: readonly BlockSeat[], opts: BlockOptio
     flush();
   }
 
-  blocks.sort((a, b) => b.avgScore - a.avgScore || a.row - b.row || a.startCol - b.startCol);
+  blocks.sort((a, b) => b.minScore - a.minScore || b.avgScore - a.avgScore || a.row - b.row || a.startCol - b.startCol);
   return blocks;
 }
 
-/** Pick the highest-average window of length `size` within a single contiguous in-zone run. */
+/** The window of `size` seats whose poorest seat is best; ties go to the higher average. */
 function bestWindow(run: readonly BlockSeat[], size: number): SeatBlock {
-  let best = 0;
+  let best = run.slice(0, size);
+  let bestMin = -1;
   let bestSum = -1;
   for (let i = 0; i + size <= run.length; i++) {
-    let sum = 0;
-    for (let j = i; j < i + size; j++) sum += run[j]!.score;
-    if (sum > bestSum) {
+    const window = run.slice(i, i + size);
+    const min = Math.min(...window.map((s) => s.score));
+    const sum = window.reduce((total, s) => total + s.score, 0);
+    if (min > bestMin || (min === bestMin && sum > bestSum)) {
+      best = window;
+      bestMin = min;
       bestSum = sum;
-      best = i;
     }
   }
-  const window = run.slice(best, best + size);
-  let min = Infinity;
-  for (const s of window) if (s.score < min) min = s.score;
   return {
-    row: window[0]!.row,
-    rowLabel: window[0]!.rowLabel,
-    startCol: window[0]!.col,
-    seatIds: window.map((s) => s.id),
+    row: best[0]!.row,
+    rowLabel: best[0]!.rowLabel,
+    startCol: best[0]!.col,
+    seatIds: best.map((s) => s.id),
     avgScore: Math.round(bestSum / size),
-    minScore: min,
+    minScore: bestMin,
   };
 }

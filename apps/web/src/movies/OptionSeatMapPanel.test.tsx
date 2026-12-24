@@ -70,7 +70,7 @@ describe("OptionSeatMapPanel", () => {
     expect(outlined(container)).toEqual(["A2"]);
 
     rerender(panel(3, 74));
-    expect(screen.getByRole("status")).toHaveTextContent("Best 3 together: B2 to B4, score 85");
+    expect(screen.getByRole("status")).toHaveTextContent("Best 3 together: B2 to B4, score 80");
     expect(outlined(container)).toEqual(["B2", "B3", "B4"]);
 
     rerender(panel(4, 74));
@@ -80,6 +80,24 @@ describe("OptionSeatMapPanel", () => {
     rerender(panel(4, 70));
     expect(outlined(container)).toEqual(["B1", "B2", "B3", "B4"]);
     expect(fetchSeatMap).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the best seat left when none is good, without calling it a pick", async () => {
+    const map = scoredMap();
+    const poor = { ...map, scored: map.scored.map((s, i) => ({ ...s, score: 20 + i })) };
+    const { container } = render(
+      <Panel
+        option={OPTION}
+        party={1}
+        minScore={74}
+        onClose={() => {}}
+        fetchSeatMap={vi.fn().mockResolvedValue(poor)}
+      />,
+    );
+    expect(
+      await screen.findByText("No good seat is free right now. The best one left is B4, score 27"),
+    ).toBeInTheDocument();
+    expect(outlined(container)).toEqual([]);
   });
 
   it("asks again for another session, and never shows the last one's map or link meanwhile", async () => {

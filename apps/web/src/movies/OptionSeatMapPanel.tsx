@@ -56,7 +56,7 @@ export function OptionSeatMapPanel({ option, party, minScore, onClose, seats, sh
       <p className="optionseatmap__pick" role="status">
         {seats.status === "loading" && "Loading seat map…"}
         {seats.status === "error" && `Seat map failed: ${seats.message}`}
-        {map && pickLabel(pick, party, minScore)}
+        {map && pickLabel(map.scored, pick, party, minScore)}
       </p>
       <div className="optionseatmap__body">
         {map && <SeatMapView map={map} topN={party > 1 ? 0 : 1} highlightSeatIds={blockIds} />}

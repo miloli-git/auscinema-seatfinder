@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DEFAULT_MIN_SCORE } from "../format";
 import { fetchFilmCatalog, type FilmCatalog } from "./api";
 import { FilmScreen } from "./FilmScreen";
 import { groupTitles, type TitleGroup } from "./grouping";
@@ -6,8 +7,6 @@ import { nameFilms } from "./link";
 import { LinkNotice } from "./LinkNotice";
 import { MovieList } from "./MovieList";
 import { useLink } from "./useLink";
-
-const DEFAULT_MIN_SCORE = 74;
 
 type CatalogState =
   | { status: "loading" }

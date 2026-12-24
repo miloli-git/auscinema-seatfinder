@@ -9,7 +9,7 @@
  * A seed with a comma-containing or empty cinemaId token rejects loudly and persists nothing.
  */
 import { readFile } from "node:fs/promises";
-import type { SeatPreference } from "@auscinema/core";
+import { DEFAULT_MIN_SCORE, type SeatPreference } from "@auscinema/core";
 import type { Pool } from "./db.js";
 
 /** Shape of a watch entry in watches.json. */
@@ -141,7 +141,7 @@ export async function seedWatches(
             s.dateTo,
             s.movieId ?? null,
             s.party ?? 2,
-            s.minScore ?? 74,
+            s.minScore ?? DEFAULT_MIN_SCORE,
             s.scoring ? JSON.stringify(s.scoring) : null,
           ],
         );
@@ -161,7 +161,7 @@ export async function seedWatches(
             s.dateFrom,
             s.dateTo,
             s.party ?? 2,
-            s.minScore ?? 74,
+            s.minScore ?? DEFAULT_MIN_SCORE,
             s.scoring ? JSON.stringify(s.scoring) : null,
           ],
         );

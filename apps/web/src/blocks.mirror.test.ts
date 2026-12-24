@@ -5,6 +5,12 @@ import { findAdjacentBlocks as webFindAdjacentBlocks, type BlockSeat } from "./b
 // allowImportingTsExtensions + Bundler resolution lets this TEST reach the core source file
 // relatively, so the mirror is enforced by CI rather than by convention.
 import { findAdjacentBlocks as coreFindAdjacentBlocks } from "../../../packages/core/src/blocks.ts";
+import { DEFAULT_MIN_SCORE as CORE_MIN_SCORE } from "../../../packages/core/src/scoring.ts";
+import { DEFAULT_MIN_SCORE } from "./format";
+
+it("the page asks for the same good score as the server's default", () => {
+  expect(DEFAULT_MIN_SCORE).toBe(CORE_MIN_SCORE);
+});
 
 /**
  * #46 review follow-up (PR #85): apps/web/src/blocks.ts is a hand-copied mirror of
@@ -68,6 +74,15 @@ const LAYOUTS: Record<string, BlockSeat[]> = {
     seat("A2", 0, 2, 81),
     seat("B2", 1, 2, 95),
     seat("B1", 1, 1, 94),
+  ],
+  "one poor seat beside good ones": [
+    seat("A1", 0, 1, 60),
+    seat("A2", 0, 2, 100),
+    seat("A3", 0, 3, 100),
+    seat("A4", 0, 4, 75),
+    seat("B1", 1, 1, 80),
+    seat("B2", 1, 2, 80),
+    seat("B3", 1, 3, 80),
   ],
   empty: [],
 };

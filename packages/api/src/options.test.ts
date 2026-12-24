@@ -290,7 +290,7 @@ test(
       Date.now() - (DEFAULT_TIER_TTL_MS.T2 * DEFAULT_STALE_MARGIN + 60 * 60_000),
     ).toISOString();
 
-    // Session A: Event, together, avgScore 91, IMAX.
+    // Session A: Event, together, poorest seat 90, IMAX.
     await insertSession({
       id: "evt-9001",
       chain: "event",
@@ -358,7 +358,7 @@ test(
     // Checklist: together/nearby/split all present and matching §1.5's specific algorithm.
     assert.equal(event.fitTier, "together");
     assert.equal(event.togetherCount, 3);
-    assert.equal(event.bestBlockScore, 91);
+    assert.equal(event.bestBlockScore, 90);
     assert.equal(event.bestBlockSize, 3);
     assert.equal(event.geometryConfidence, "exact");
     assert.equal(event.formatRank, 2);

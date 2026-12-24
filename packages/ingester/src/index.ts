@@ -9,3 +9,4 @@ export * from "./refresh.js";
 export * from "./deadman.js";
 export * from "./refresh-loop.js";
 export * from "./seed.js";
+export * from "./rescore.js";

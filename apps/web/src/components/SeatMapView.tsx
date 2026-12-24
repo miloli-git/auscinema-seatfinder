@@ -210,7 +210,7 @@ export function SeatMapView({ map, topN, highlightSeatIds }: Props) {
         <span className="ramp">
           poor
           <span className="ramp__bar" aria-hidden="true">
-            <i style={{ background: "var(--q-weak)" }} />
+            <i style={{ boxShadow: "inset 0 0 0 1px var(--q-weak)" }} />
             <i style={{ background: "var(--q-ok)" }} />
             <i style={{ background: "var(--q-good)" }} />
             <i style={{ background: "var(--q-great)" }} />
