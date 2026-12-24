@@ -9,11 +9,80 @@ Booking is always handed off to the cinema's own site, so this never handles pay
 ```bash
 cd deploy
 cp .env.example .env
-# set POSTGRES_PASSWORD, then:
+# fill in POSTGRES_PASSWORD and BASIC_AUTH_HASH, then:
 docker compose up -d --build
 ```
 
+Compose refuses to start while either is empty. `POSTGRES_PASSWORD` can be any password of letters and
+numbers. `BASIC_AUTH_HASH` can be any word, such as `unused`, until you turn on an
+[access gate](#access-gate-open-now-proxy-auth-later).
+
 Open `http://localhost:8080` (or whatever `SITE_ADDRESS` / `WEB_PORT` you set).
+
+That builds the images from your checkout. To run a published release instead, set
+`SEATFINDER_VERSION` in `.env` to one of the
+[releases](https://github.com/miloli-git/auscinema-seatfinder/releases) and leave out `--build`. The
+published images are for x86-64; on ARM, build from source. If you deploy with the script below, leave
+`SEATFINDER_VERSION` out of `.env`: the script keeps the version itself.
+
+The bottom of the page shows the running version, and so do `/healthz` and the first line
+`docker compose logs refresh` prints after a start.
+
+## Deploying a version to a server
+
+One command, run from your own machine. It needs SSH access to the server, where this repo is cloned
+and `deploy/.env` is filled in.
+
+```bash
+export SEATFINDER_HOST=user@server
+export SEATFINDER_PATH=/path/to/seatfinder   # the clone on the server
+bash scripts/deploy.sh 1.1.0
+```
+
+**A deploy always covers `api`, `web` and `refresh` together, because they share code.** Rebuilding
+only some of them leaves the others running old behaviour without any error. If you use the optional
+`watcher`, recreate it afterwards from `deploy/` on the server:
+`docker compose --profile alerts up -d --no-deps watcher`.
+
+What the script does, in order:
+
+1. Notes which version is running, in `deploy/.deployed`.
+2. Pulls the two images. If the pull is refused, it builds them on the server from the same tag.
+3. Moves the server's checkout to the tag and applies the schema.
+4. Pins the version in `deploy/docker-compose.override.yml`, recreates `api`, `refresh` and `web`,
+   and checks that all three report the new version and then run for 30 seconds without a restart.
+
+If anything fails before step 4, the running site is untouched. If step 4 fails, the script exits
+non-zero and prints the command that goes back.
+
+- **Rolling back** is the same command with the older version. The database and its cache stay as they
+  are: schema changes only ever add, so older code runs on a newer schema.
+- Running the same deploy twice recreates nothing.
+- **After changing `.env`**, run the same deploy again, or `docker compose up -d` in `deploy/` on the
+  server. Both stay on the deployed version, because Compose reads the pin file by itself. Even
+  `--build` does not leave the release: delete the pin file first to build from source.
+- If you have an override file of your own, the script leaves it alone and cannot pin the version. It
+  says so. Then apply `.env` changes with the script only.
+- The checkout is left on the tag, not on a branch. Your `.env`, `refdata/` and untracked files are
+  never touched, and an edited tracked file stops the deploy.
+- The health check asks the `web` container on port 8080 without signing in. Keep
+  `SITE_ADDRESS=:8080`, and let `/`, `/healthz` and `/catalog` through for `127.0.0.1` if you add an
+  access gate.
+- Old images stay on the server so that going back is quick. Remove one with `docker image rm`.
+- `SEATFINDER_PROJECT` sets another Compose project name, for a rehearsal next to the live site. Give
+  that clone its own `WEB_PORT`. The rehearsal's `refresh` calls the real cinema chains.
+
+## Publishing a release
+
+1. Set the version in the root `package.json` with `npm version 1.1.0 --no-git-tag-version`, which
+   also updates the lockfile. It is the only place the version is written.
+2. In `CHANGELOG.md`, rename the Unreleased section to `## [1.1.0] - YYYY-MM-DD` and start a new empty
+   one above it. That section becomes the release notes.
+3. Merge that to `main`, then tag the merge commit `v1.1.0` and push the tag.
+
+The release workflow stops if the tag and `package.json` differ or the changelog has no section for
+the version. It then runs the full CI, builds and pushes both images, and publishes the GitHub release
+last. A version such as `1.1.0-rc.1` needs its own changelog section and becomes a pre-release.
 
 ## How it fits together
 
@@ -22,7 +91,7 @@ Open `http://localhost:8080` (or whatever `SITE_ADDRESS` / `WEB_PORT` you set).
 - **web** (Caddy): serves the static SPA and reverse-proxies the API routes on the same
   origin. Any future access gate belongs here, at the proxy layer.
 - **db** (Postgres): internal-only cache for Seats Together.
-- **refresh** (ingester image): keeps the cached discovery index fresh under an advisory lock.
+- **refresh** (same image as api): keeps the cached discovery index fresh under an advisory lock.
 - **watcher** (optional, `--profile alerts`): polls saved queries and webhooks you when a
   seat above your score threshold opens or an entirely new session is listed.
 
@@ -69,10 +138,10 @@ snapshot. In production a host cron re-captures it weekly into `deploy/refdata/c
 the bundled snapshot, so a failed capture can never take `listCinemas` down. Containers read it
 at call time; no rebuild or restart needed after a refresh.
 
-Cron line (NAS, weekly; only Docker required — runs the capture in a disposable node container):
+Cron line (weekly; only Docker required, the capture runs in a disposable node container):
 
 ```
-cd /mnt/raptor/claude-projects/seatfinder && mkdir -p deploy/refdata && \
+cd /path/to/seatfinder && mkdir -p deploy/refdata && \
   docker run --rm -v "$PWD":/app -w /app node:24-alpine \
   npx -y tsx scripts/capture-event-cinemas.ts --out deploy/refdata/cinemas.au.json
 ```

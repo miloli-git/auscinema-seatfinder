@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Keeps images and containers as files. A command it does not know fails, so nothing goes unnoticed.
+set -euo pipefail
+deploy_dir=$PWD
+cd "$FAKE_STATE"
+all="$*"
+echo "$all" >>docker.log
+image=ghcr.io/miloli-git/auscinema-seatfinder
+
+reported() { # what a container says about itself
+  local version
+  version=$(sed 's/.*://' "containers/$1")
+  if [ -e "broken-$1-$version" ]; then exit 1; fi
+  echo "$version"
+}
+image_of() { # the image Compose would pick: the override file first, then the compose file
+  local kind=api
+  if [ "$1" = web ]; then kind=web; fi
+  if [ -e "$deploy_dir/docker-compose.override.yml" ]; then
+    sed -n "/^  $1:/,/image:/s/.*image: //p" "$deploy_dir/docker-compose.override.yml"
+  elif grep -q SEATFINDER_VERSION "$deploy_dir/docker-compose.yml"; then
+    # The tag expression from the real compose file, which the test copies in.
+    local tag
+    tag=$(sed -n 's/^image: x:\(\${SEATFINDER_VERSION.*}\)$/\1/p' "$deploy_dir/docker-compose.yml")
+    eval "echo \"$image-$kind:$tag\""
+  else
+    echo "deploy-$1"
+  fi
+}
+start_all() {
+  local name
+  for name in api refresh web; do start "$name" "$(image_of "$name")"; done
+}
+state_of() {
+  local version started=0
+  version=$(sed 's/.*://' "containers/$1")
+  if [ -e "stuck-$1-$version" ]; then echo "$1 restarting 0"; return; fi
+  # A crashing container is up at every look, but with a new start time.
+  if [ -e "crashing-$1-$version" ]; then
+    echo x >>"starts-$1"
+    started=$(wc -l <"starts-$1")
+  fi
+  echo "$1 running $started"
+}
+start() {
+  if [ "$(cat "containers/$1" 2>/dev/null)" != "$2" ]; then
+    grep -qxF "$2" images || { echo "no image $2" >&2; exit 1; }
+    echo "$2" >"containers/$1"
+    echo "$1" >>recreated.log
+  fi
+}
+
+if [ "$1" = compose ]; then
+  [ "$2 $3" = "-p ${FAKE_PROJECT:-deploy}" ] || { echo "wrong project: $all" >&2; exit 97; }
+  COMPOSE_PROJECT_NAME=$3
+  shift 3
+fi
+case "$*" in
+  "ps -q api" | "ps -q web") [ ! -e "containers/$3" ] || echo "$3" ;;
+  "ps -aq api refresh web") ls containers ;;
+  "inspect --format {{.Id}} {{.State.Status}} {{.State.StartedAt}} api refresh web")
+    for name in api refresh web; do state_of "$name"; done ;;
+  "inspect --format   {{index .Config.Labels "*" api refresh web") echo "  states" ;;
+  "inspect --format {{.Image}} "*) cat "containers/$4" ;;
+  "tag "*)
+    grep -qxF "$2" images
+    echo "$3" >>images ;;
+  "inspect --format {{.Config.Image}} api") cat containers/api ;;
+  "image inspect "*) grep -qxF "$3" images ;;
+  "pull -q "*)
+    if [ -e refuse-pull ]; then echo "denied" >&2; exit 1; fi
+    echo "$3" | tee -a images ;;
+  "build -f deploy/"*)
+    if [ -e fail-build ]; then exit 1; fi
+    tar -t | grep -xF "$3" >/dev/null
+    echo "$5" >>images ;;
+  "up -d --no-recreate db") ;;
+  "run --rm -T --no-deps migrate") if [ -e fail-migrate ]; then exit 1; fi ;;
+  "up -d --no-deps --no-build --pull never api refresh web")
+    if [ -e fail-up ]; then exit 1; fi
+    start_all ;;
+  "up -d --no-deps --no-build api refresh web" | "up -d") start_all ;;
+  "exec -T web wget -qO- http://127.0.0.1:8080/healthz") echo "{\"ok\":true,\"version\":\"$(reported api)\"}" ;;
+  "exec -T web wget -qO- http://127.0.0.1:8080/") echo "<meta name=\"version\" content=\"$(reported web)\" />" ;;
+  "exec -T web wget -qO /dev/null http://127.0.0.1:8080/catalog") if [ -e broken-catalog ]; then exit 1; fi ;;
+  "exec -T refresh node -p "*) reported refresh ;;
+  *) echo "fake docker does not know: $all" >&2; exit 97 ;;
+esac

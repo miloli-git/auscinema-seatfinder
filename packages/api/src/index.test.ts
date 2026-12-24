@@ -119,11 +119,12 @@ function app() {
   return buildServer({ adapters: { event: stubEventAdapter() }, logger: false });
 }
 
-test("GET /healthz -> 200 {ok:true}", async () => {
+test("GET /healthz -> 200 with the root package.json version", async () => {
   const server = app();
   const res = await server.inject({ method: "GET", url: "/healthz" });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { ok: true });
+  const root = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(res.json(), { ok: true, version: root.version });
 });
 
 test("GET /sessions returns fixture sessions; missing param -> 400", async () => {

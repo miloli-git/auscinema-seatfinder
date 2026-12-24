@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs these same jobs before it publishes.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -27,10 +32,10 @@ jobs:
       # api/ingester db tests self-skip without this; the service makes them run for real.
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/auscinema_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
+          node-version-file: package.json
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -43,10 +48,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
+          node-version-file: package.json
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
@@ -61,10 +66,10 @@ jobs:
         docker compose -p seatfinder-ci --env-file deploy/ci/stack.env
         -f deploy/docker-compose.yml -f deploy/ci/docker-compose.ci.yml
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
+          node-version-file: package.json
       # Name the services: a bare `up` also starts `refresh`, which calls the real chains.
       - run: $COMPOSE up -d --build db migrate api web
       - run: $COMPOSE exec -T db psql -v ON_ERROR_STOP=1 -U seatfinder -d seatfinder < deploy/ci/seed.sql

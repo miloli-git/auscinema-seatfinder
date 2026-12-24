@@ -1,5 +1,8 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { version } from "../../package.json";
+
+process.env.VITE_APP_VERSION = version;
 
 // Test harness for the web app (ST-4 #40). DOM tests (Layer 3) need jsdom;
 // the pure-logic Layer 2 suites don't, but a single jsdom env keeps config flat.

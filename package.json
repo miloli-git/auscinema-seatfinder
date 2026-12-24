@@ -1,6 +1,6 @@
 {
   "name": "auscinema-seatfinder",
-  "version": "0.0.0",
+  "version": "1.1.0-dev",
   "private": true,
   "description": "Find a cinema seat worth sitting in across Australian cinema chains.",
   "license": "MIT",
@@ -14,11 +14,12 @@
     "apps/web"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:release",
+    "test:release": "node --test scripts/*.test.mjs",
     "typecheck": "tsc -b && npm run typecheck -w @auscinema/web",
     "lint": "eslint . --max-warnings=0",
     "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs",

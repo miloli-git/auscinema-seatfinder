@@ -1,6 +1,6 @@
 # Architecture
 
-`auscinema-seatfinder` is an npm-workspaces monorepo (Node 20+, ESM + TypeScript). One
+`auscinema-seatfinder` is an npm-workspaces monorepo (Node 24, ESM + TypeScript). One
 chain-agnostic core, one adapter per cinema chain behind a single interface, a Fastify API, two
 workers, and a React SPA. Scoring and UI are written once and serve every chain.
 

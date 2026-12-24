@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 
 const base = (process.argv[2] ?? "http://localhost:8080").replace(/\/$/, "");
 const READY_TIMEOUT_MS = 60_000;
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 // These handlers can call a cinema chain. Without parameters they answer 400 before any adapter runs.
 const needsChain = {
@@ -20,7 +21,7 @@ const needsChain = {
 const notCached = (b) => b.freshness?.coverage?.event === "not_cached";
 
 const EXPECTED = {
-  "/healthz": { path: "", status: 200, check: (b) => b.ok === true },
+  "/healthz": { path: "", status: 200, check: (b) => b.ok === true && b.version === version },
   "/cinemas": needsChain,
   "/movies": needsChain,
   "/sessions": needsChain,
@@ -149,6 +150,7 @@ async function checkHeaders() {
   const first = await fetch(`${base}/`);
   const html = await first.text();
   report("/ (web page)", pageProblem(first, html));
+  report("/ (web version)", html.includes(`<meta name="version" content="${version}"`) ? null : `is not ${version}`);
 
   // A 304 here would pair a new nonce with the page the browser already holds.
   const again = await fetch(`${base}/`, {

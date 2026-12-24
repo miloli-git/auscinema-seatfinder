@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs the "remote" command here, in the test's own folder. The host is only written down.
+echo "$1" >>"$FAKE_STATE/ssh.log"
+if [ -e "$FAKE_STATE/connection-lost" ]; then exit 255; fi
+exec bash -c "$2"
