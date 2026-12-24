@@ -15,6 +15,10 @@ const HALF_SIDE = { share: 0.55, floor: 3.5 };
 const HALF_FORWARD = { share: 0.5, floor: 1.5 };
 const HALF_BACK = { share: 0.43, floor: 1.5 };
 
+// A row narrower than this share of the room is judged as if it were this wide, or its end seats would
+// count as an edge right behind good seats of a longer row.
+const MIN_ROW_SHARE = 0.84;
+
 /** What the user considers a good seat. */
 export interface SeatPreference {
   /**
@@ -71,6 +75,7 @@ function falloff(distance: number, half: { share: number; floor: number }, size:
 /**
  * Score a position 0-100: depth times side, so a good row cannot rescue an edge seat. The side is the
  * distance from the middle of the room, because a row cut short on one side has its own middle elsewhere.
+ * How far is too far follows the width of the row, but never less than most of the room's width.
  */
 export function scorePosition(
   seat: { row: number; col: number; areaKind?: string },
@@ -84,7 +89,8 @@ export function scorePosition(
     rowSpan === 0 ? 0 : seat.row - room.minRow - (pref?.targetDepth ?? DEFAULT_TARGET_DEPTH) * rowSpan;
   const depth = falloff(Math.abs(rowsBehindIdeal), rowsBehindIdeal < 0 ? HALF_FORWARD : HALF_BACK, rowSpan);
   const offCentre = Math.abs(seat.col - (room.minCol + room.maxCol) / 2);
-  const side = falloff(offCentre, HALF_SIDE, (ownRow.maxCol - ownRow.minCol) / 2);
+  const width = Math.max(ownRow.maxCol - ownRow.minCol, MIN_ROW_SHARE * (room.maxCol - room.minCol));
+  const side = falloff(offCentre, HALF_SIDE, width / 2);
 
   const depthWeight = pref?.depthWeight ?? 0.5;
   const sideWeight = pref?.centralityWeight ?? 0.5;

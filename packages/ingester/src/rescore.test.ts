@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { DEFAULT_MIN_SCORE, scoreAvailableSeats, type SeatMap } from "@auscinema/core";
+import { DEFAULT_MIN_SCORE, scoreAvailableSeats, type Seat, type SeatMap } from "@auscinema/core";
 import { createPool, type Pool } from "./db.js";
 import { upsertSessionWithSeats } from "./persist.js";
 import { defaultRegistry, resolveAdapter } from "./registry.js";
@@ -56,14 +56,20 @@ for (const [chain, path] of WIDE) {
     const map = emptied(await room(chain, path));
     const scored = scoreAvailableSeats(map);
     const front = Math.min(...scored.map((s) => s.seat.row));
+    const whole = span(scored.map((s) => s.seat));
+    const roomHalf = (whole.maxCol - whole.minCol) / 2;
     let edges = 0;
     for (const { seat, score } of scored) {
       const row = span(scored.filter((s) => s.seat.row === seat.row).map((s) => s.seat));
       const half = (row.maxCol - row.minCol) / 2;
       const share = Math.abs(seat.col - (row.minCol + row.maxCol) / 2) / half;
-      if (half >= 6 && share >= 0.75) {
+      // A shorter row ends nearer the middle of the room, so its last seats may be fair ones.
+      if (half >= 6 && half >= 0.75 * roomHalf && share >= 0.75) {
         edges++;
         assert.ok(score < BEST_PICK, `${seat.name} in the outer quarter scored ${score}`);
+      }
+      if (Math.abs(seat.col - (whole.minCol + whole.maxCol) / 2) >= 0.75 * roomHalf) {
+        assert.ok(score < DEFAULT_MIN_SCORE, `${seat.name} in the outer quarter of the room scored ${score}`);
       }
       if (seat.row === front) assert.ok(score < BEST_PICK, `${seat.name} in the front row scored ${score}`);
     }
@@ -72,17 +78,36 @@ for (const [chain, path] of WIDE) {
   });
 }
 
+test("a short row in the middle of the IMAX room scores like the longer row behind it", async () => {
+  const scored = scoreAvailableSeats(emptied(await room("event", "getseating.imax-frontsection.json")));
+  const row = (label: string) => scored.filter((s) => s.seat.rowLabel === label);
+  // The best seat of a row is at the middle of the room, so it shows what the depth alone costs.
+  const depthGap = row("F")[0]!.score - row("E")[0]!.score;
+  let shared = 0;
+  for (const { seat, score } of row("E")) {
+    const behind = row("F").find((s) => s.seat.col === seat.col);
+    if (!behind) continue;
+    shared++;
+    const gap = Math.abs(behind.score - score - depthGap);
+    assert.ok(gap <= 10, `${seat.name} scored ${score}, the seat behind it ${behind.score}`);
+  }
+  assert.ok(shared >= 10);
+});
+
 /** What the first release stored for a map: its free seats, with the first curve's scores. */
-function storedBefore(map: SeatMap, id: string, free: (index: number) => boolean): StoredSession {
+function storedBefore(map: SeatMap, id: string, free: (index: number, seat: Seat) => boolean): StoredSession {
   const real = realSeats(map);
   const rows = real.map((s) => s.row);
   const box = { minRow: Math.min(...rows), maxRow: Math.max(...rows), ...span(real) };
+  // Some saved maps leave rows out, so letter the rows that are there, as a whole room would.
+  const order = [...new Set(rows)].sort((a, b) => a - b);
   const seats = real
-    .filter((_, i) => free(i))
+    .filter((s, i) => free(i, s))
     .map((s) => {
       const areaKind = map.areas.find((a) => a.id === s.areaId)?.kind ?? null;
       const at = { row: s.row, col: s.col, areaKind };
-      return { seatId: s.id, ...at, score: firstScore(at, box, span(real.filter((r) => r.row === s.row))) };
+      const rowLabel = String.fromCharCode(65 + order.indexOf(s.row));
+      return { seatId: s.id, ...at, rowLabel, score: firstScore(at, box, span(real.filter((r) => r.row === s.row))) };
     });
   return { id, chain: map.chain, cinemaId: "c", screen: "1", totalSeats: real.length, seats };
 }
@@ -121,8 +146,26 @@ test("a session that shows too little of its room keeps its old scores", async (
   assert.deepEqual([...rescoreSessions([thin, full]).keys()].sort(), ["full", "thin"], "a fuller session settles both");
 });
 
+for (const [chain, path] of WIDE) {
+  test(`${chain} ${path}: with whole rows hidden no session is rescored`, async () => {
+    const map = emptied(await room(chain, path));
+    const rows = [...new Set(realSeats(map).map((s) => s.row))].sort((a, b) => a - b);
+    const hide = (...hidden: (number | undefined)[]) => {
+      const session = storedBefore(map, "a", (_, seat) => !hidden.includes(seat.row));
+      // The size that just passes the share test, so only the hidden rows can stop it.
+      return rescoreSessions([{ ...session, totalSeats: Math.floor(session.seats.length / 0.75) }]).size;
+    };
+    assert.equal(hide(), 1);
+    assert.equal(hide(rows[0]), 0, "the front row");
+    assert.equal(hide(rows[0], rows[1]), 0, "the two front rows");
+    assert.equal(hide(rows.at(-1)), 0, "the back row");
+    assert.equal(hide(rows.at(-1), rows.at(-2)), 0, "the two back rows");
+    assert.equal(hide(rows[2]), 0, "a row in the middle");
+  });
+}
+
 test("scores that more than one room explains give no room", () => {
-  const seat = { seatId: "a", row: 5, col: 5, areaKind: null };
+  const seat = { seatId: "a", row: 5, col: 5, rowLabel: "F", areaKind: null };
   const wide = { minRow: 0, maxRow: 9, minCol: 0, maxCol: 10 };
   assert.equal(solveRoom([{ ...seat, score: firstScore(seat, wide, wide) }]), null);
 });

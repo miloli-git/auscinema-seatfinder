@@ -3,7 +3,8 @@
  *
  * The cache keeps free seats only, so the size of the room is missing. The first formula depended on
  * that size, so the old scores of a room's sessions together give it back, when they show most of the
- * room and only one room explains them all. Any other session keeps its old scores until its next refresh.
+ * room, no row can be hidden and only one room explains them all. Any other session keeps its old scores
+ * until its next refresh.
  */
 import { SCORE_VERSION, scorePosition, type ColumnSpan, type RoomSpan } from "@auscinema/core";
 import type { Pool } from "./db.js";
@@ -13,6 +14,7 @@ export interface StoredSeat {
   seatId: string;
   row: number;
   col: number;
+  rowLabel: string | null;
   areaKind: string | null;
   score: number;
 }
@@ -32,7 +34,7 @@ export interface Room {
 }
 
 /** The curve up to v2.0.0, kept only to read what it stored. */
-export function firstScore(seat: Omit<StoredSeat, "seatId" | "score">, room: RoomSpan, row: ColumnSpan): number {
+export function firstScore(seat: Pick<StoredSeat, "row" | "col" | "areaKind">, room: RoomSpan, row: ColumnSpan): number {
   const depth = room.maxRow === room.minRow ? 0.65 : (seat.row - room.minRow) / (room.maxRow - room.minRow);
   const half = (row.maxCol - row.minCol) / 2;
   const side = half === 0 ? 0 : Math.abs(seat.col - (row.minCol + row.maxCol) / 2) / half;
@@ -40,7 +42,7 @@ export function firstScore(seat: Omit<StoredSeat, "seatId" | "score">, room: Roo
   return seat.areaKind === "frontsection" ? Math.min(score, 45) : score;
 }
 
-/** Share of a room's seats its sessions must show between them. Below it, a hidden row could be the widest. */
+/** Share of a room's seats its sessions must show between them. Below it, too little is left to check against. */
 const MIN_SEEN = 0.75;
 const MAX_HIDDEN_ROWS = 6;
 const MAX_HIDDEN_SEATS = 20;
@@ -54,7 +56,17 @@ function splits(max: number): [number, number][] {
 const ROW_SPLITS = splits(MAX_HIDDEN_ROWS);
 const SEAT_SPLITS = splits(MAX_HIDDEN_SEATS);
 
-/** The one room whose first scores are exactly the stored ones. Null when none fits, or more than one. */
+/** Whether no row can hide between these two: they are neighbours, or their labels are (C, aisle, D). */
+function nothingBetween(a: StoredSeat, b: StoredSeat): boolean {
+  if (b.row - a.row === 1) return true;
+  const [from, to] = [a.rowLabel ?? "", b.rowLabel ?? ""];
+  return from.length === 1 && to.length === 1 && to.charCodeAt(0) - from.charCodeAt(0) === 1;
+}
+
+/**
+ * The one room whose first scores are exactly the stored ones. Null when none fits, or more than one, or
+ * when a row may be hidden: its width is unknown, and it could be the only row to reach one side.
+ */
 export function solveRoom(seats: readonly StoredSeat[]): Room | null {
   const byRow = Map.groupBy(seats, (s) => s.row);
   const front = Math.min(...byRow.keys());
@@ -81,7 +93,9 @@ export function solveRoom(seats: readonly StoredSeat[]): Room | null {
     const maxCol = Math.max(...spans.map((s) => s.maxCol));
     found = { span: { ...depth, minCol, maxCol }, rows };
   }
-  return found;
+  if (!found || found.span.minRow !== front || found.span.maxRow !== back) return null;
+  const shown = [...byRow.values()].map((rowSeats) => rowSeats[0]!).sort((a, b) => a.row - b.row);
+  return shown.every((seat, i) => i === 0 || nothingBetween(shown[i - 1]!, seat)) ? found : null;
 }
 
 interface Pooled {
@@ -158,7 +172,8 @@ export async function rescoreStoredSeats(pool: Pool, opts: { dryRun?: boolean } 
     const { rows } = await client.query<StoredSession>(
       `SELECT s.id, s.chain, s.cinema_id AS "cinemaId", s.screen, s.total_seats AS "totalSeats",
               json_agg(json_build_object('seatId', x.seat_id, 'row', x.row, 'col', x.col,
-                                         'areaKind', x.area_kind, 'score', x.score)) AS seats
+                                         'rowLabel', x.row_label, 'areaKind', x.area_kind,
+                                         'score', x.score)) AS seats
          FROM sessions s
          JOIN session_seats x ON x.session_id = s.id
          LEFT JOIN watches w ON w.id = s.watch_id

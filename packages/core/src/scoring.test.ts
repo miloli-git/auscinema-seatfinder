@@ -188,6 +188,13 @@ test("a row cut short on one side is judged from the middle of the room, not its
   assert.equal(score(16), score(24), "the same distance either side of the middle");
 });
 
+test("a short row in the middle of a wide room is judged by the room, not by its own ends", () => {
+  const short = { minCol: 11, maxCol: 29 };
+  const score = (col: number) => scorePosition({ row: IDEAL_ROW, col }, WIDE, short);
+  assert.ok(at(IDEAL_ROW, 27) - score(27) <= 12, "near the end of the short row");
+  assert.ok(score(29) >= 40, "its last seat, not halfway to the wall");
+});
+
 test("in a six-seat row even the end seats are not an edge", () => {
   const room = { minRow: 0, maxRow: 3, minCol: 0, maxCol: 5 };
   for (let col = 0; col <= 5; col++) assert.ok(scorePosition({ row: 2, col }, room, room) >= DEFAULT_MIN_SCORE);

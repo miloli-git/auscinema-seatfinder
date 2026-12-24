@@ -13,7 +13,7 @@ half distance, and falls steeply after it: `1 / (1 + (distance / half distance)^
 |---|---|---|---|
 | Depth, towards the screen | 65% of the way back | half the depth of the room | 1.5 rows |
 | Depth, towards the back wall | 65% of the way back | 43% of the depth of the room | 1.5 rows |
-| Side | the middle of the room | 55% of half the row's width | 3.5 columns |
+| Side | the middle of the room | 55% of half the row's width, with the row counted as at least 84% of the room | 3.5 columns |
 
 The floors keep small rooms sensible: in a six-seat row every seat is close to the middle. An aisle takes
 up columns too, so the outer pair of a row of four pairs with aisles between them still counts as an edge.
@@ -32,8 +32,13 @@ What that gives in a wide room:
 
 No chain says where the screen is, so the middle of the room stands in for it. A row that is cut short on
 one side has its own middle elsewhere, and that one is not used: two seats of a row that are equally far
-from the middle of the room score the same. How far is too far depends on the width of the row, so the
-last seats of a wide row stay an edge. The size of a room comes from its real seats, never from aisles.
+from the middle of the room score the same.
+
+How far is too far depends on the width of the row, so the last seats of a wide row stay an edge. A row
+narrower than 84% of the room is judged as if it were that wide. Without that, the end seats of a short row
+in the middle of the room would score far below the seats right behind them. So a short row can have fair
+seats at its ends, but no seat in the outer quarter of the room is a good one. The size of a room comes from
+its real seats, never from aisles.
 
 Hoyts sends the order of its seats and gaps, not positions. Every row in the saved Hoyts maps fills the
 same grid, gaps included, so the order works as a position, but the page still marks those maps as approximate.
@@ -70,7 +75,9 @@ which curve wrote a score. `packages/ingester/src/rescore.ts` moves cached score
 this one without asking a chain. It knows only the first curve, so a later change needs its own way over.
 
 It has to work out the size of each room from the old scores. It does so only when the cached sessions of a
-screen show at least three quarters of the seats between them and exactly one room explains the scores.
+screen show at least three quarters of the seats between them, no row can be hidden, and exactly one room
+explains the scores. A hidden row could be the only one that reaches one side of the room. A gap between two
+rows counts as an aisle when their letters follow each other, and as a possible hidden row when they do not.
 Other sessions keep their old scores, with no `score_version`, until their next refresh.
 
 There is no way back in the code. To undo a deploy that changed the curve, restore `sessions` and

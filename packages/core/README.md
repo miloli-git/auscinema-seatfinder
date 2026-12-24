@@ -25,8 +25,8 @@ Pure functions, geometry from the `SeatMap` (real seats only; spacers dropped):
 - `scoreSeat(seat, map, pref?) → number` — 0–100 for one seat. Gate on availability + allowed area
   kinds, then depth times side position, so neither can rescue the other. `SeatPreference` defaults:
   `targetDepth 0.65`, `depthWeight 0.5`, `centralityWeight 0.5`. `frontsection` areas are capped at 45.
-- `scorePosition(seat, room, ownRow, pref?) → number` — the curve alone, from a row, a column and the
-  size of the room.
+- `scorePosition(seat, room, ownRow, pref?) → number` — the curve alone, from a row, a column, the
+  size of the room and the ends of the seat's own row.
 - `DEFAULT_MIN_SCORE` — 74, what counts as a good seat. `SCORE_VERSION` — stored with cached scores.
 - `isSeatEligible(seat, map, pref?) → boolean` — the gate alone.
 - `rankSeats(map, pref?) → ScoredSeat[]` — eligible seats, best-first.

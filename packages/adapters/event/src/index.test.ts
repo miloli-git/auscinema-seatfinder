@@ -158,12 +158,14 @@ test("getSeatMap: IMAX front-section/box/couples areas map to frontsection/premi
 
   // A mid-house standard seat should comfortably outrank a front-section seat.
   const standardAreaId = byCode.get("standard")?.id;
-  const midStandard = map.seats.find(
+  // The best of each: the first free seat of row F is at the wall, and scores lower than row A's end.
+  const best = (seats: typeof map.seats) => Math.max(...seats.map((s) => scoreSeat(s, map)));
+  const midStandard = map.seats.filter(
     (s) => s.areaId === standardAreaId && s.status === "available" && s.rowLabel === "F",
   );
-  assert.ok(midStandard, "expected an available mid-house standard seat for contrast");
-  const midScore = scoreSeat(midStandard, map);
-  const frontScore = scoreSeat(frontSeats[0]!, map);
+  assert.ok(midStandard.length > 0, "expected available mid-house standard seats for contrast");
+  const midScore = best(midStandard);
+  const frontScore = best(frontSeats);
   assert.ok(midScore > frontScore, `expected mid-house ${midScore} > front-section ${frontScore}`);
 });
 
