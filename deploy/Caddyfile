@@ -1,7 +1,7 @@
 # Single entrypoint: serves the SPA and reverse-proxies the API routes (same-origin).
 # The access gate lives here at the proxy layer so it is auth-mechanism-agnostic.
 #
-# CURRENTLY OPEN (no auth). The Fastify per-IP rate limit still protects the upstream
+# CURRENTLY OPEN (no auth). The Fastify per-visitor rate limit still protects the upstream
 # cinema calls. To re-gate, add ONE block inside the site below, before the @api matcher:
 #   basic_auth {
 #     {$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}     # hash via `caddy hash-password`; in .env double every $ to $$
@@ -40,7 +40,7 @@
 	@api path /healthz /cinemas /sessions /seatmap /best /movies /together /catalog /options /availability
 	handle @api {
 		reverse_proxy {$UPSTREAM_API:api:3001} {
-			# Replaces whatever the client sent: the API rate limit counts by this address.
+			# Replaces whatever the client sent: the API rate limit counts by this address (IPv6 by its /64).
 			header_up X-Forwarded-For {client_ip}
 		}
 	}

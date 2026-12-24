@@ -72,7 +72,7 @@ browser (SPA)                api (Fastify)                 adapter              
    │  open booking flow on the chain's own page ─────────────────────────────────────▶│
 ```
 
-The API holds an in-memory session cache and a per-IP rate limit so the browser never hits the
+The API holds an in-memory session cache and a per-visitor rate limit so the browser never hits the
 chains directly (sidesteps CORS and bot walls). Scoring is pure (`packages/core/src/scoring.ts`):
 gate on availability + allowed area kinds, then a weighted depth + centrality penalty → 0–100.
 

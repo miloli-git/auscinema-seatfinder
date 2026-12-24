@@ -31,7 +31,7 @@ starting either side. Scope: issue #47. Reference: `design/journey/04-wireframes
 ## 1. `GET /options`
 
 Cache-only (no live adapter calls — `requirePool()` pattern from `/together`). Rate-limited by the
-existing global per-IP limiter (120 req/min default, `RATE_LIMIT_MAX`/`RATE_LIMIT_WINDOW_MS` env).
+existing global per-visitor limiter (120 req/min default, `RATE_LIMIT_MAX`/`RATE_LIMIT_WINDOW_MS` env).
 
 ### 1.1 Query params
 

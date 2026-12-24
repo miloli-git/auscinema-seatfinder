@@ -90,7 +90,7 @@ last. A version such as `1.1.0-rc.1` needs its own changelog section and becomes
 ## How it fits together
 
 - **api** (Fastify): talks to the cinema backends server-side (so the browser never does,
-  which sidesteps CORS and bot walls). In-memory session cache + per-IP rate limit.
+  which sidesteps CORS and bot walls). In-memory session cache + per-visitor rate limit.
 - **web** (Caddy): serves the static SPA and reverse-proxies the API routes on the same
   origin. Any future access gate belongs here, at the proxy layer.
 - **db** (Postgres): internal-only cache for the film pages.
