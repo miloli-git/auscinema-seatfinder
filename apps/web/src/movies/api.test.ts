@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchAvailability, fetchCatalogTitles, fetchOptions } from "./api";
+import { fetchAvailability, fetchFilmCatalog, fetchOptions } from "./api";
 
 function jsonResponse(status: number, body: unknown, statusText = ""): Response {
   return {
@@ -93,24 +93,13 @@ describe("movies/api", () => {
       expect(url.searchParams.has("minScore")).toBe(false);
     });
 
-    it("fetchCatalogTitles builds /catalog with the chain query param", async () => {
-      vi.mocked(global.fetch).mockResolvedValueOnce(
-        jsonResponse(200, {
-          movies: [],
-          cinemas: [],
-          dates: [],
-          titles: [{ movieKey: "hoyts:900", chain: "hoyts", title: "The Odyssey", sessionCount: 6 }],
-        }),
-      );
+    it("fetchFilmCatalog passes on /catalog's titles and cinemas", async () => {
+      const titles = [{ movieKey: "hoyts:900", chain: "hoyts", title: "The Odyssey", sessionCount: 6, posterUrl: null }];
+      const cinemas = [{ id: "BROADW", chain: "hoyts", name: "Broadway" }];
+      vi.mocked(global.fetch).mockResolvedValueOnce(jsonResponse(200, { movies: [], cinemas, dates: [], titles }));
 
-      await fetchCatalogTitles("hoyts");
-
-      const url = new URL(
-        String(requireMockCallArg(vi.mocked(global.fetch).mock.calls, 0, 0)),
-        "http://test",
-      );
-      expect(url.pathname).toBe("/catalog");
-      expect(url.searchParams.get("chain")).toBe("hoyts");
+      expect(await fetchFilmCatalog()).toEqual({ titles, cinemas });
+      expect(String(requireMockCallArg(vi.mocked(global.fetch).mock.calls, 0, 0))).toBe("/catalog");
     });
   });
 

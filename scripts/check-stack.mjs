@@ -35,7 +35,7 @@ const EXPECTED = {
   "/catalog": {
     path: "",
     status: 200,
-    check: (b) => b.titles?.[0]?.title === "CI Test Film" && b.titles[0].sessionCount === 2,
+    check: (b) => b.titles?.[0]?.title === "CI Test Film" && b.titles[0].sessionCount === 2 && b.cinemas.length === 0,
   },
   "/options": {
     path: "?movieKey=event:ci-film",

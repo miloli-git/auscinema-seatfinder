@@ -30,70 +30,47 @@ function response(dates: AvailabilityDate[]): AvailabilityResponse {
   };
 }
 
+const NONE = { bestBlockScore: null, soldHeldPct: null, asOf: null };
+
 describe("DateAvailabilityStrip", () => {
-  it("renders one cell per date, keyed by state via data-state (not color-only: text label present too)", () => {
+  it("gives every day a word for its state, and the full wording to a screen reader", () => {
     const dates: AvailabilityDate[] = [
-      date({ date: "2026-07-14", state: "sold-held-now", bestBlockScore: null, soldHeldPct: 93 }),
-      date({ date: "2026-07-15", state: "stale", bestBlockScore: null, soldHeldPct: null }),
+      date({ date: "2026-07-14", leadDays: 0, state: "all-started", ...NONE }),
+      date({ date: "2026-07-15", state: "sold-held-now", ...NONE }),
       date({ date: "2026-07-16", state: "good-block" }),
-      date({ date: "2026-07-17", state: "no-qualifying-block", bestBlockScore: null, soldHeldPct: null }),
-      date({ date: "2026-07-20", state: "not-cached", bestBlockScore: null, soldHeldPct: null, asOf: null }),
+      date({ date: "2026-07-17", state: "no-qualifying-block", ...NONE }),
+      date({ date: "2026-07-18", state: "stale", ...NONE, missingChains: ["hoyts"] }),
+      date({ date: "2026-08-01", state: "not-cached", ...NONE }),
     ];
-    render(<DateAvailabilityStrip availability={response(dates)} />);
-
+    render(<DateAvailabilityStrip availability={response(dates)} selected="2026-07-16" onSelect={vi.fn()} />);
     const cells = screen.getAllByRole("button");
-    expect(cells).toHaveLength(5);
-    expect(cells.map((c) => c.getAttribute("data-state"))).toEqual([
-      "sold-held-now",
-      "stale",
-      "good-block",
-      "no-qualifying-block",
-      "not-cached",
+    expect(cells.map((c) => c.textContent)).toEqual([
+      "Today14 JulStarted",
+      "Wed15Sold",
+      "Thu16Good",
+      "Fri17None good",
+      "Sat18Old",
+      "Sat1 AugNone",
     ]);
-    expect(screen.getByText("Sold/held now")).toBeInTheDocument();
-    expect(screen.getByText("Stale data")).toBeInTheDocument();
-    expect(screen.getByText("Good seats available")).toBeInTheDocument();
-    expect(screen.getByText("No qualifying block")).toBeInTheDocument();
+    expect(cells[2]).toHaveAccessibleName(/^Thu 16 Jul: Good seats available/);
+    expect(cells[4]).toHaveAccessibleName(/Stale data.*Hoyts could not be loaded/);
+    expect(cells.map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "false", "true", "false", "false", "false"]);
   });
 
-  it("renders the 3 not-cached sub-cases with distinct copy computed from horizonDate/maxCachedDate", () => {
-    const dates: AvailabilityDate[] = [
-      date({ date: "2026-07-20", state: "not-cached", bestBlockScore: null, soldHeldPct: null, asOf: null }),
-      date({ date: "2026-08-01", state: "not-cached", bestBlockScore: null, soldHeldPct: null, asOf: null }),
-    ];
-    const res = response(dates);
-    // Beyond-horizon can't appear inside `dates[]` per the contract (horizonDate is the array's hard
-    // upper bound), but the sub-case classifier must still be exercised via the group label check.
-    render(<DateAvailabilityStrip availability={res} />);
-
-    expect(screen.getByText("no sessions")).toBeInTheDocument(); // 2026-07-20 <= maxCachedDate
-    expect(screen.getByText("not yet checked")).toBeInTheDocument(); // 2026-08-01 > maxCachedDate
+  it("picks a day", () => {
+    const onSelect = vi.fn();
+    render(<DateAvailabilityStrip availability={response([date({})])} selected={null} onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole("button"));
+    expect(onSelect).toHaveBeenCalledWith("2026-07-16");
   });
 
-  it("is keyboard-navigable: cells are focusable buttons with accessible labels", () => {
-    render(<DateAvailabilityStrip availability={response([date({})])} />);
-    const cell = screen.getByRole("button");
-    expect(cell.tagName).toBe("BUTTON");
-    expect(cell).toHaveAccessibleName(/16 Jul: Good seats available/);
-  });
-
-  it("degrades gracefully with an honest empty state when there are no cached dates at all", () => {
-    render(<DateAvailabilityStrip availability={response([])} />);
-    expect(screen.queryByRole("group")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("No cached dates yet for this movie.");
-  });
-
-  it("47c fix #5: cells are a real action when onSelectDate is provided (no longer an inert button)", () => {
-    const onSelectDate = vi.fn();
+  it("claims nothing while new answers load, and prints each day's own count", () => {
     render(
-      <DateAvailabilityStrip
-        availability={response([date({ date: "2026-07-16" }), date({ date: "2026-07-17", state: "no-qualifying-block", bestBlockScore: null, soldHeldPct: null })])}
-        onSelectDate={onSelectDate}
-      />,
+      <DateAvailabilityStrip availability={response([date({})])} selected={null} onSelect={vi.fn()} checking countFor={() => 4} />,
     );
-    const cells = screen.getAllByRole("button");
-    fireEvent.click(cells[1]!);
-    expect(onSelectDate).toHaveBeenCalledWith("2026-07-17");
-    expect(cells[0]).toHaveAccessibleName(/^Show options for/);
+    const cell = screen.getByRole("button", { name: "Thu 16 Jul: checking, for 4 people" });
+    expect(cell).not.toHaveAttribute("data-state");
+    expect(cell).not.toHaveTextContent("Good");
+    expect(cell).toHaveTextContent("for 4");
   });
 });

@@ -5,11 +5,13 @@
 // production this fallback never fires — a real failure surfaces as a real error to the caller.
 
 import { API_BASE, fetchCatalog } from "../api";
-import type { AvailabilityResponse, CatalogTitle, OptionsResponse } from "./types";
+import type { AvailabilityResponse, CatalogCinema, CatalogTitle, OptionsResponse } from "./types";
 import {
   AVAILABILITY_FIXTURE,
   AVAILABILITY_FIXTURES_BY_CHAIN,
+  CATALOG_CINEMAS_FIXTURE,
   CATALOG_TITLES_FIXTURE,
+  datedFromTomorrow,
   NO_GOOD_SEATS_AVAILABILITY_FIXTURE,
   NO_GOOD_SEATS_OPTIONS_FIXTURE,
   OPTIONS_FIXTURE,
@@ -52,10 +54,10 @@ const isDev = (): boolean => {
  *  /options call returns exactly one chain's options (contract §3/§6) — so the fixture must be
  *  selected (and never mixed) per the requested movieKey's chain, not a shared multi-chain blob. */
 function fixtureFor(movieKey: string): OptionsResponse {
-  if (movieKey === NO_GOOD_SEATS_OPTIONS_FIXTURE.movieKey) return NO_GOOD_SEATS_OPTIONS_FIXTURE;
+  if (movieKey === NO_GOOD_SEATS_OPTIONS_FIXTURE.movieKey) return datedFromTomorrow(NO_GOOD_SEATS_OPTIONS_FIXTURE);
   const chain = movieKey.split(":")[0];
   const fixture = (chain ? OPTIONS_FIXTURES_BY_CHAIN[chain] : undefined) ?? OPTIONS_FIXTURE;
-  return { ...fixture, movieKey: movieKey || fixture.movieKey };
+  return { ...datedFromTomorrow(fixture), movieKey: movieKey || fixture.movieKey };
 }
 
 /** GET /options?movieKey&party&minScore. Falls back to the fixture in dev mode on any failure. */
@@ -74,18 +76,23 @@ export async function fetchOptions(q: OptionsQuery): Promise<OptionsResponse> {
   }
 }
 
-/** GET /catalog[?chain=]'s new `titles` array. Falls back to the fixture in dev mode when the
- *  live /catalog hasn't shipped the extension yet, or is unreachable entirely. */
-export async function fetchCatalogTitles(chain?: string): Promise<CatalogTitle[]> {
+/** What the film list shows: every film with sessions, and the cinemas the cache covers. */
+export interface FilmCatalog {
+  titles: CatalogTitle[];
+  cinemas: CatalogCinema[];
+}
+
+/** GET /catalog for the film list. Falls back to sample films in dev mode when there is no cache. */
+export async function fetchFilmCatalog(): Promise<FilmCatalog> {
+  const sample: FilmCatalog = { titles: CATALOG_TITLES_FIXTURE, cinemas: CATALOG_CINEMAS_FIXTURE };
   try {
-    const res = (await fetchCatalog(chain)) as { titles?: CatalogTitle[] };
-    if (res.titles && res.titles.length > 0) return res.titles;
-    if (isDev()) return CATALOG_TITLES_FIXTURE;
-    return res.titles ?? [];
+    const res = (await fetchCatalog()) as Partial<FilmCatalog>;
+    if (isDev() && !res.titles?.length) return sample;
+    return { titles: res.titles ?? [], cinemas: res.cinemas ?? [] };
   } catch (err) {
     if (isDev()) {
       console.warn("[/catalog titles] live API unavailable, using contract fixture mock data", err);
-      return CATALOG_TITLES_FIXTURE;
+      return sample;
     }
     throw err;
   }

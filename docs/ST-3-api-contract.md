@@ -126,7 +126,8 @@ no upstream.
 }
 ```
 - `movies` distinct by `(chain, movie_id)`, sorted by `name` then `id`.
-- `cinemas` distinct by `(chain, cinema_id)`, sorted by `name` then `id`.
+- `cinemas` distinct by `(chain, cinema_id)`, sorted by `name` then `id`. Only cinemas on an enabled watch
+  are listed, so this is the set the cache covers.
 - `dates` distinct `sessions.date` as `YYYY-MM-DD`, sorted ascending.
 - Empty DB → all three arrays empty, still **200**.
 

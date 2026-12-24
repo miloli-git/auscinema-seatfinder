@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MovieList } from "./MovieList";
-import type { CatalogTitle } from "./types";
+import type { CatalogCinema, CatalogTitle } from "./types";
 
 const TITLES: CatalogTitle[] = [
   {
@@ -15,42 +15,55 @@ const TITLES: CatalogTitle[] = [
   { movieKey: "hoyts:900", chain: "hoyts", title: "The Odyssey", sessionCount: 6, posterUrl: null },
 ];
 
+function renderList(titles: CatalogTitle[]) {
+  const onSelect = vi.fn();
+  render(<MovieList titles={titles} cinemas={[]} onSelect={onSelect} onSearchLive={vi.fn()} />);
+  return onSelect;
+}
+
 describe("MovieList", () => {
-  it("groups trivially-equal titles across chains into one row with a chain picker", () => {
-    render(<MovieList titles={TITLES} onSelect={vi.fn()} />);
-    expect(screen.getAllByText(/Dune: Part Two/i)).toHaveLength(1); // one grouped row, not two
-    expect(screen.getByRole("button", { name: /Event Cinemas · 12/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Village · 4/ })).toBeInTheDocument();
+  it("shows a film on two chains as one button that names both, and picks the whole film", () => {
+    const onSelect = renderList(TITLES);
+    fireEvent.click(screen.getByRole("button", { name: /Dune: Part Two.*Event Cinemas, Village · 16 sessions/ }));
+    expect(onSelect.mock.calls[0]![0].entries.map((e: CatalogTitle) => e.movieKey)).toEqual(["event:555", "village:555"]);
+    expect(document.querySelectorAll(".movielist__grid button")).toHaveLength(2);
+  });
+
+  it("names the cinemas it was given, by chain, and links to the live search", () => {
+    const cinemas: CatalogCinema[] = [
+      { id: "15", chain: "event", name: "George Street" },
+      { id: "BROADW", chain: "hoyts", name: "Broadway" },
+      { id: "66", chain: "event", name: "Parramatta" },
+    ];
+    const onSearchLive = vi.fn();
+    const { rerender } = render(
+      <MovieList titles={TITLES} cinemas={cinemas} onSelect={vi.fn()} onSearchLive={onSearchLive} />,
+    );
+    expect(screen.getByText(/Covers Event Cinemas: George Street, Parramatta\. Hoyts: Broadway\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Search any other cinema" }));
+    expect(onSearchLive).toHaveBeenCalled();
+
+    rerender(<MovieList titles={TITLES} cinemas={cinemas.slice(0, 1)} onSelect={vi.fn()} onSearchLive={onSearchLive} />);
+    expect(screen.queryByText(/Broadway/)).toBeNull();
+    rerender(<MovieList titles={TITLES} cinemas={[]} onSelect={vi.fn()} onSearchLive={onSearchLive} />);
+    expect(screen.queryByText(/Covers/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Search any other cinema" })).toBeInTheDocument();
   });
 
   it("shows non-matching titles as their own separate row", () => {
-    render(<MovieList titles={TITLES} onSelect={vi.fn()} />);
+    renderList(TITLES);
     expect(screen.getByText("The Odyssey")).toBeInTheDocument();
   });
 
   it("text search narrows the same list (one surface, not a separate browse toggle)", () => {
-    render(<MovieList titles={TITLES} onSelect={vi.fn()} />);
+    renderList(TITLES);
     fireEvent.change(screen.getByLabelText("Search a film"), { target: { value: "odyssey" } });
     expect(screen.getByText("The Odyssey")).toBeInTheDocument();
     expect(screen.queryByText(/Dune: Part Two/i)).toBeNull();
   });
 
-  it("picking a chain within a grouped row resolves to that chain's own movieKey", () => {
-    const onSelect = vi.fn();
-    render(<MovieList titles={TITLES} onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole("button", { name: /Village · 4/ }));
-    expect(onSelect).toHaveBeenCalledWith("village:555");
-  });
-
-  it("picking a single (ungrouped) title resolves directly", () => {
-    const onSelect = vi.fn();
-    render(<MovieList titles={TITLES} onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole("button", { name: /The Odyssey/ }));
-    expect(onSelect).toHaveBeenCalledWith("hoyts:900");
-  });
-
   it("shows an honest empty state when the catalog has no titles", () => {
-    render(<MovieList titles={[]} onSelect={vi.fn()} />);
+    renderList([]);
     expect(screen.getByText(/no cached titles yet/i)).toBeInTheDocument();
   });
 
@@ -60,7 +73,7 @@ describe("MovieList", () => {
     const blank: CatalogTitle[] = [
       { movieKey: "hoyts:HO00010001", chain: "hoyts", title: "", sessionCount: 3, posterUrl: null },
     ];
-    render(<MovieList titles={blank} onSelect={vi.fn()} />);
+    renderList(blank);
     expect(screen.getByText("Untitled (Hoyts)")).toBeInTheDocument();
     expect(screen.queryByText(/HO00010001/)).toBeNull();
   });
@@ -68,14 +81,14 @@ describe("MovieList", () => {
   // SOH poster-card design brief: image on top when the group has one, first entry's poster wins
   // for a multi-chain group.
   it("renders a poster <img> for a group whose first entry has a posterUrl", () => {
-    render(<MovieList titles={TITLES} onSelect={vi.fn()} />);
+    renderList(TITLES);
     const srcs = Array.from(document.querySelectorAll("img")).map((img) => img.getAttribute("src"));
     expect(srcs).toContain(TITLES[0]!.posterUrl);
   });
 
   // No poster anywhere in the group -> colour-block placeholder fills the card, never a broken <img>.
   it("renders no <img> for a title with no cached poster (colour-block placeholder)", () => {
-    render(<MovieList titles={TITLES} onSelect={vi.fn()} />);
+    renderList(TITLES);
     const odysseyRow = screen.getByRole("button", { name: /The Odyssey/ });
     expect(odysseyRow.querySelector("img")).toBeNull();
   });
@@ -83,7 +96,7 @@ describe("MovieList", () => {
   // Sort control (movielist-posters-sort): "Most sessions" (total sessionCount desc) is the
   // default; "A-Z" reorders by displayTitle. Both are pure sorts over the SAME visible list.
   it("defaults to 'Most sessions' order, and 'A-Z' reorders the list", () => {
-    render(<MovieList titles={TITLES} onSelect={vi.fn()} />);
+    renderList(TITLES);
     const titleOf = (el: Element) => el.textContent ?? "";
     const rowsInOrder = () => Array.from(document.querySelectorAll(".postercard__title")).map(titleOf);
 
@@ -102,7 +115,7 @@ describe("MovieList", () => {
       { movieKey: "event:1", chain: "event", title: "Zeta", sessionCount: 20, posterUrl: null },
       { movieKey: "event:2", chain: "event", title: "Alpha", sessionCount: 1, posterUrl: null },
     ];
-    render(<MovieList titles={titles} onSelect={vi.fn()} />);
+    renderList(titles);
     const titleOf = (el: Element) => el.textContent ?? "";
     const rowsInOrder = () => Array.from(document.querySelectorAll(".postercard__title")).map(titleOf);
 

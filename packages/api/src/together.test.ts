@@ -569,7 +569,16 @@ test("/together flags Hoyts adjacency as approximate and Event as exact", { skip
   assert.equal(event.results[0]!.approximateAdjacency, false);
 });
 
+async function insertWatch(chain: string, cinemaIds: string[], enabled = true): Promise<void> {
+  await requirePool().query(
+    `INSERT INTO watches (chain, cinema_ids, date_from, date_to, enabled) VALUES ($1, $2, '2099-06-01', '2099-06-30', $3)`,
+    [chain, cinemaIds, enabled],
+  );
+}
+
 test("/catalog returns distinct sorted movies, cinemas, and dates", { skip: dbSkip }, async () => {
+  await insertWatch("event", ["C-Z", "C-A"]);
+  await insertWatch("hoyts", ["H-B"]);
   await insertSession({
     id: "catalog-zed-1",
     chain: "event",
@@ -633,6 +642,8 @@ test("/catalog returns distinct sorted movies, cinemas, and dates", { skip: dbSk
 });
 
 test("/catalog?chain=event scopes movies, cinemas, and dates to that chain", { skip: dbSkip }, async () => {
+  await insertWatch("event", ["C-event"]);
+  await insertWatch("hoyts", ["C-hoyts"]);
   await insertSession({
     id: "catalog-event",
     chain: "event",
@@ -665,6 +676,24 @@ test("/catalog?chain=event scopes movies, cinemas, and dates to that chain", { s
       { movieKey: "event:M-event", chain: "event", title: "Event Movie", sessionCount: 1, posterUrl: null },
     ],
   });
+});
+
+test("/catalog lists only cinemas on an enabled watch, so turning one off takes it out", { skip: dbSkip }, async () => {
+  await insertSession({ id: "watched-a", chain: "event", cinemaId: "A", cinemaName: "Alpha" });
+  await insertSession({ id: "watched-b", chain: "event", cinemaId: "B", cinemaName: "Beta" });
+  await insertSession({ id: "other-chain", chain: "hoyts", cinemaId: "A", cinemaName: "Hoyts Alpha" });
+  await insertWatch("event", ["A"]);
+  await insertWatch("event", ["B"]);
+  const names = async (query = ""): Promise<(string | null)[]> => (await getCatalog(query)).cinemas.map((c) => c.name);
+
+  assert.deepEqual(await names(), ["Alpha", "Beta"], "same id on an unwatched chain stays out");
+
+  await requirePool().query(`UPDATE watches SET enabled = false WHERE 'B' = ANY(cinema_ids)`);
+  assert.deepEqual(await names(), ["Alpha"]);
+  assert.deepEqual(await names("chain=event"), ["Alpha"]);
+
+  await insertWatch("event", ["B", "C"]);
+  assert.deepEqual(await names(), ["Alpha", "Beta"], "one enabled watch is enough");
 });
 
 test("/catalog titles fallback: a blank live movie_name self-heals from an older cached row for the same movie", { skip: dbSkip }, async () => {

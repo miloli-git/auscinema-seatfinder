@@ -6,10 +6,10 @@ import type { Option } from "./types";
 export type Lens = "together" | "seats" | "screen" | "soonest";
 
 export const LENSES: { value: Lens; label: string }[] = [
-  { value: "together", label: "Most together" },
+  { value: "together", label: "Together" },
   { value: "seats", label: "Best seats" },
   { value: "screen", label: "Best screen" },
-  { value: "soonest", label: "Soonest good" },
+  { value: "soonest", label: "Soonest" },
 ];
 
 /** bestBlockScore desc, nulls last (split rows sink) — shared by "seats" and "screen". */

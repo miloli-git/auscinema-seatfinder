@@ -35,7 +35,7 @@ export interface Option {
   /**
    * CLIENT-ONLY augmentation, never sent by the API (47c fix #3): the actual per-day headcount used
    * to produce THIS option's own fitTier/togetherCount/bestBlockScore, when the client fanned out
-   * /options per distinct group-mode day-count (see movies/groupOptions.ts). Absent in solo mode and
+   * /options per distinct group-mode day-count (see movies/film.ts). Absent in solo mode and
    * in the raw API response — callers should read `option.effectiveParty ?? party` (the list-level
    * fallback), never assume it's always set.
    */
@@ -72,6 +72,13 @@ export interface CatalogTitle {
   posterUrl: string | null;
 }
 
+/** A cinema the cache covers: it has cached sessions and is on an enabled watch. */
+export interface CatalogCinema {
+  id: string;
+  chain: Chain;
+  name: string | null;
+}
+
 // --- #47b GET /availability (docs/47b-contract.md §1.2) ---------------------------------------
 // Local mirror, same rationale as the block above: kept independent of the (parallel, not-yet-live)
 // API package so the web build never couples to its internals.
@@ -94,6 +101,8 @@ export interface AvailabilityDate {
   bestBlockScore: number | null; // non-null only when state === "good-block"
   soldHeldPct: number | null; // null when not derivable (contract §4.3) — never a fabricated 0
   asOf: string | null; // ISO UTC; null for "not-cached"
+  /** CLIENT-ONLY: chains that could not be loaded for this day, so its state leaves them out. */
+  missingChains?: Chain[];
 }
 
 export interface AvailabilityResponse {

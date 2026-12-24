@@ -1,7 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OptionSeatMapPanel } from "./OptionSeatMapPanel";
-import type { AvailabilityResponse } from "./types";
 import type { Option } from "./types";
 import type { ScoredSeatMap, Seat } from "../types";
 
@@ -63,19 +62,6 @@ const OPTION: Option = {
   bookingUrl: "https://example.test/book",
 };
 
-const EMPTY_AVAILABILITY: AvailabilityResponse = {
-  movieKey: "event:555",
-  cinemaId: "C1",
-  party: 1,
-  minScore: 74,
-  horizonDate: "2026-09-14",
-  maxCachedDate: "2026-08-10",
-  earliest: null,
-  earliestLeadDays: null,
-  earliestStale: null,
-  dates: [],
-};
-
 describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -86,17 +72,14 @@ describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
 
   it("fetches the seat map exactly once across a run of minScore changes for the same session", async () => {
     const fetchSeatMap = vi.fn().mockResolvedValue(scoredMap());
-    const fetchAvailability = vi.fn().mockResolvedValue(EMPTY_AVAILABILITY);
 
     const { rerender, container } = render(
       <OptionSeatMapPanel
         option={OPTION}
-        movieKey="event:555"
         party={1}
         minScore={90}
         onClose={() => {}}
         fetchSeatMap={fetchSeatMap}
-        fetchAvailability={fetchAvailability}
       />,
     );
 
@@ -113,12 +96,10 @@ describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
       rerender(
         <OptionSeatMapPanel
           option={OPTION}
-          movieKey="event:555"
           party={1}
           minScore={minScore}
           onClose={() => {}}
           fetchSeatMap={fetchSeatMap}
-          fetchAvailability={fetchAvailability}
         />,
       );
       await flush();
@@ -134,12 +115,10 @@ describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
     rerender(
       <OptionSeatMapPanel
         option={OPTION}
-        movieKey="event:555"
         party={2}
         minScore={50}
         onClose={() => {}}
         fetchSeatMap={fetchSeatMap}
-        fetchAvailability={fetchAvailability}
       />,
     );
     await flush();
@@ -150,17 +129,14 @@ describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
 
   it("re-fetches when the selected session actually changes", async () => {
     const fetchSeatMap = vi.fn().mockResolvedValue(scoredMap());
-    const fetchAvailability = vi.fn().mockResolvedValue(EMPTY_AVAILABILITY);
 
     const { rerender } = render(
       <OptionSeatMapPanel
         option={OPTION}
-        movieKey="event:555"
         party={1}
         minScore={74}
         onClose={() => {}}
         fetchSeatMap={fetchSeatMap}
-        fetchAvailability={fetchAvailability}
       />,
     );
     await flush();
@@ -169,12 +145,10 @@ describe("#46 OptionSeatMapPanel fetch-once-per-session", () => {
     rerender(
       <OptionSeatMapPanel
         option={{ ...OPTION, sessionId: "evt-9002" }}
-        movieKey="event:555"
         party={1}
         minScore={74}
         onClose={() => {}}
         fetchSeatMap={fetchSeatMap}
-        fetchAvailability={fetchAvailability}
       />,
     );
     await flush();

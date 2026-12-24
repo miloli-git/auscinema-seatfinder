@@ -3,7 +3,8 @@
 // AvailabilityResponse, a different response shape entirely; separable for testing the same reason
 // present.ts is separate from the components.
 
-import { formatShortDate, relativeTimeAgo } from "../format";
+import { chainLabel, formatShortDate, relativeTimeAgo } from "../format";
+import type { Chain } from "../types";
 import type { AvailabilityDate, AvailabilityResponse } from "./types";
 
 /**
@@ -21,14 +22,19 @@ function pluralDays(n: number): string {
   return n === 1 ? `${n} day` : `${n} days`;
 }
 
+/** "today" / "3 days out" */
+function daysOut(n: number): string {
+  return n === 0 ? "today" : `${pluralDays(n)} out`;
+}
+
 /** "1 good seat" / "3 good seats" — PR #83 review copy nit: solo mode with party 1 used to render
  *  "Earliest 1 good seats" (the pluralizer covered days but not seats). */
 function pluralGoodSeats(n: number): string {
   return n === 1 ? `${n} good seat` : `${n} good seats`;
 }
 
-/** Group-mode headcount-varies-by-day info for {@link composeHeaderSummary} — see
- *  availabilityGroup.ts's fan-out/merge. `earliestParty` is the headcount that actually produced
+/** Group-mode headcount-varies-by-day info for {@link composeHeaderSummary}, from film.ts.
+ *  `earliestParty` is the headcount that actually produced
  *  `res.earliest` (may differ from `res.party`, the fallback/baseline party). */
 export interface HeaderSummaryGroupInfo {
   variesByDay: boolean;
@@ -43,9 +49,7 @@ export interface HeaderSummaryGroupInfo {
  * dropped entirely — never "null% sold/held", never a fabricated 0. `now` is injectable for
  * deterministic tests.
  *
- * When `group.variesByDay` is set (group mode, differing per-day headcounts — the response is a
- * MergedAvailability from availabilityGroup.ts, not a single-party /availability response), the
- * single scalar `res.party` no longer describes every day honestly, so the copy drops the "N good
+ * When `group.variesByDay` is set (group mode, differing per-day headcounts), the single scalar `res.party` no longer describes every day honestly, so the copy drops the "N good
  * seats" claim in favour of naming the actual headcount that produced the earliest date:
  * "Earliest good seats for your group: Tue 8 Jul (6 people, 3 days out) · ...".
  *
@@ -78,30 +82,34 @@ export function composeHeaderSummary(
       const leadDays = stale.leadDays;
       const asOfSuffix = stale.asOf ? ` (as of ${relativeTimeAgo(stale.asOf, now)})` : "";
       return variesByDay
-        ? `Earliest good seats for your group${asOfSuffix}: ${formatShortDate(stale.date)} (${group?.earliestParty ?? res.party} people, ${pluralDays(leadDays)} out)`
-        : `Earliest ${pluralGoodSeats(res.party)}${asOfSuffix}: ${formatShortDate(stale.date)} (${pluralDays(leadDays)} out)`;
+        ? `Earliest good seats for your group${asOfSuffix}: ${formatShortDate(stale.date)} (${group?.earliestParty ?? res.party} people, ${daysOut(leadDays)})`
+        : `Earliest ${pluralGoodSeats(res.party)}${asOfSuffix}: ${formatShortDate(stale.date)} (${daysOut(leadDays)})`;
     }
     // A day whose sessions have all started was never judged, so it is not part of the claims below.
     const judgedDays = res.dates.filter((d) => d.state !== "all-started");
     if (judgedDays.length < res.dates.length && judgedDays.every((d) => d.state === "not-cached")) {
       return "All sessions we know of have already started";
     }
+    // Days are left out while a chain is missing, so the range runs to the last day, not the row count.
+    const lastJudged = judgedDays[judgedDays.length - 1];
+    if (!lastJudged) return "No sessions still to come that we know of";
+    const range = `in the next ${pluralDays(lastJudged.leadDays + 1)}`;
     const hasFreshCheckedDate = res.dates.some(
       (d) => d.state === "no-qualifying-block" || d.state === "sold-held-now",
     );
     if (hasFreshCheckedDate) {
       return variesByDay
-        ? `No good seats found for your group in the next ${pluralDays(judgedDays.length)}`
-        : `No good ${res.party}-seat block found in the next ${pluralDays(judgedDays.length)}`;
+        ? `No good seats found for your group ${range}`
+        : `No good ${res.party}-seat block found ${range}`;
     }
     return variesByDay
-      ? `No fresh availability data for your group in the next ${pluralDays(judgedDays.length)}`
-      : `No fresh availability data in the next ${pluralDays(judgedDays.length)}`;
+      ? `No fresh availability data for your group ${range}`
+      : `No fresh availability data ${range}`;
   }
   const leadDays = res.earliestLeadDays ?? earliest.leadDays;
   const summaryLead = variesByDay
-    ? `Earliest good seats for your group: ${formatShortDate(earliest.date)} (${group?.earliestParty ?? res.party} people, ${pluralDays(leadDays)} out)`
-    : `Earliest ${pluralGoodSeats(res.party)}: ${formatShortDate(earliest.date)} (${pluralDays(leadDays)} out)`;
+    ? `Earliest good seats for your group: ${formatShortDate(earliest.date)} (${group?.earliestParty ?? res.party} people, ${daysOut(leadDays)})`
+    : `Earliest ${pluralGoodSeats(res.party)}: ${formatShortDate(earliest.date)} (${daysOut(leadDays)})`;
   let summary = summaryLead;
   if (earliest.soldHeldPct !== null && earliest.asOf) {
     summary += ` · ${clampPct(earliest.soldHeldPct)}% sold/held as of ${relativeTimeAgo(earliest.asOf, now)}`;
@@ -136,7 +144,28 @@ const STATE_COPY: Record<Exclude<AvailabilityDate["state"], "not-cached">, strin
   "all-started": "All sessions have started",
 };
 
-/** Short label for a cell's visible glyph (grayscale — text, not color, carries the state). */
+const SHORT_COPY: Record<AvailabilityDate["state"], string> = {
+  "good-block": "Good",
+  "no-qualifying-block": "None good",
+  "sold-held-now": "Sold",
+  stale: "Old",
+  "all-started": "Started",
+  "not-cached": "None",
+};
+
+/** The word printed on a day. The accessible label carries the full wording. */
+export function cellShortLabel(d: AvailabilityDate): string {
+  return SHORT_COPY[d.state];
+}
+
+/** "Hoyts and Reading could not be loaded" */
+export function missingChainsNote(chains: readonly Chain[]): string {
+  const names = chains.map(chainLabel);
+  const last = names.pop();
+  return `${names.length > 0 ? `${names.join(", ")} and ${last}` : last} could not be loaded`;
+}
+
+/** Full wording for a day's state. */
 export function cellStateLabel(
   d: AvailabilityDate,
   res: Pick<AvailabilityResponse, "horizonDate" | "maxCachedDate">,
@@ -153,7 +182,7 @@ export function cellAccessibleLabel(
   res: Pick<AvailabilityResponse, "horizonDate" | "maxCachedDate">,
   now: number = Date.now(),
 ): string {
-  const parts = [`${formatShortDate(d.date)}: ${cellStateLabel(d, res)}`, `${pluralDays(d.leadDays)} out`];
+  const parts = [`${formatShortDate(d.date)}: ${cellStateLabel(d, res)}`, `${daysOut(d.leadDays)}`];
   if (d.bestBlockScore !== null) parts.push(`best block score ${d.bestBlockScore}`);
   if (d.soldHeldPct !== null && d.asOf) {
     parts.push(`${clampPct(d.soldHeldPct)}% sold/held as of ${relativeTimeAgo(d.asOf, now)}`);

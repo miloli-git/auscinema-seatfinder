@@ -10,7 +10,8 @@ import type { CatalogTitle } from "./types";
  * keeps them, so it cannot match every other one.
  */
 export function normalizeTitle(title: string): string {
-  const plain = title.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  // First, because NFKC turns this accent into a space and a combining mark.
+  const plain = title.replace(/´/g, "'").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
   const words = plain
     .replace(/['’‘ʼ`´]/g, "")
     .replace(/&/g, " and ")

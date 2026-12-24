@@ -3,12 +3,22 @@ import { chainLabel } from "../format";
 import { groupTitles, matchesSearch, type TitleGroup } from "./grouping";
 import { blockTextColor, blockTokenFor } from "./palette";
 import { displayMovieTitle } from "./present";
-import { sortGroups, type SortMode } from "./sort";
-import type { CatalogTitle } from "./types";
+import { groupSessionCount, sortGroups, type SortMode } from "./sort";
+import type { CatalogCinema, CatalogTitle } from "./types";
 
 interface Props {
   titles: CatalogTitle[];
-  onSelect: (movieKey: string) => void;
+  /** The cinemas the cache covers. */
+  cinemas: CatalogCinema[];
+  onSelect: (film: TitleGroup) => void;
+  onSearchLive: () => void;
+}
+
+/** "Event Cinemas: George Street, Parramatta. Hoyts: Broadway" */
+function coverageText(cinemas: readonly CatalogCinema[]): string {
+  const byChain = new Map<CatalogCinema["chain"], string[]>();
+  for (const c of cinemas) byChain.set(c.chain, [...(byChain.get(c.chain) ?? []), c.name?.trim() || "one unnamed cinema"]);
+  return [...byChain].map(([chain, names]) => `${chainLabel(chain)}: ${names.join(", ")}`).join(". ");
 }
 
 /** CSS modifier suffix for a block token, e.g. "--block-crimson" -> "crimson". */
@@ -26,24 +36,23 @@ function groupPosterUrl(group: TitleGroup): string | null {
 function PosterArt({ url, alt }: { url: string | null; alt: string }) {
   if (!url) return null;
   return (
-    <div className="postercard__art">
+    <span className="postercard__art">
       <img src={url} alt={alt} loading="lazy" />
-    </div>
+    </span>
   );
 }
 
 /**
  * Screen 0 — the movie list. Text search narrows the SAME list (one surface, not a separate
  * search/browse toggle): movie-first is primary, browse is co-equal (contract §"one single
- * surface"). Trivially-equal titles across chains are grouped visually; a picker row still
- * resolves to one specific chain's movieKey (contract §3).
+ * surface"). A film shown by several chains is one card, and the whole card is the button.
  *
  * SOH poster-card design brief (design/iterations/extractions/soh-DESIGN.md "Cards and surfaces"):
  * poster on top, one saturated `block-*` colour caption underneath carrying the heavy title + meta
  * line. No poster in cache -> the colour block fills the whole card (placeholder spirit of the
  * brief's gradient/duotone note, without inventing fake artwork).
  */
-export function MovieList({ titles, onSelect }: Props) {
+export function MovieList({ titles, cinemas, onSelect, onSearchLive }: Props) {
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("sessions");
   const groups = useMemo(() => groupTitles(titles), [titles]);
@@ -65,6 +74,13 @@ export function MovieList({ titles, onSelect }: Props) {
           aria-label="Search a film"
         />
       </label>
+
+      <p className="movielist__coverage">
+        {cinemas.length > 0 && <>Covers {coverageText(cinemas)}. </>}
+        <button type="button" className="linkbtn" onClick={onSearchLive}>
+          Search any other cinema
+        </button>
+      </p>
 
       {titles.length > 0 && (
         <div className="movielist__sort" role="group" aria-label="Sort films">
@@ -104,52 +120,22 @@ export function MovieList({ titles, onSelect }: Props) {
               `postercard__caption postercard__caption--${modifier}` +
               (textColor === "ink" ? " postercard__caption--ink" : "");
 
-            if (group.entries.length === 1) {
-              const entry = group.entries[0]!;
-              const title = displayMovieTitle(group.displayTitle, entry.chain);
-              return (
-                <li key={group.key} className="movielist__row">
-                  <button
-                    type="button"
-                    className="postercard postercard--button"
-                    onClick={() => onSelect(entry.movieKey)}
-                  >
-                    <PosterArt url={posterUrl} alt="" />
-                    <div className={captionClass}>
-                      {/* #84: a blank displayTitle used to fall back to the raw movieKey (e.g.
-                          "hoyts:HO00010001") wrapped in "(untitled — …)" — still a raw id leaking
-                          into the picker. Degrade to an honest, chain-scoped label instead. */}
-                      <span className="postercard__title">{title}</span>
-                      <span className="postercard__meta">
-                        {chainLabel(entry.chain)} · {entry.sessionCount} session
-                        {entry.sessionCount === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              );
-            }
+            const sessions = groupSessionCount(group);
+            const chains = [...new Set(group.entries.map((e) => chainLabel(e.chain)))];
 
             return (
               <li key={group.key} className="movielist__row">
-                <div className="postercard">
+                <button type="button" className="postercard postercard--button" onClick={() => onSelect(group)}>
                   <PosterArt url={posterUrl} alt="" />
-                  <div className={captionClass}>
-                    <span className="postercard__title">{group.displayTitle.trim() || "(untitled)"}</span>
-                    <div className="movielist__chainpicker">
-                      {group.entries.map((entry) => (
-                        <button
-                          type="button"
-                          key={entry.movieKey}
-                          className="chip"
-                          onClick={() => onSelect(entry.movieKey)}
-                        >
-                          {chainLabel(entry.chain)} · {entry.sessionCount}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                  <span className={captionClass}>
+                    <span className="postercard__title">
+                      {displayMovieTitle(group.displayTitle, group.entries[0]!.chain)}
+                    </span>
+                    <span className="postercard__meta">
+                      {chains.join(", ")} · {sessions} session{sessions === 1 ? "" : "s"}
+                    </span>
+                  </span>
+                </button>
               </li>
             );
           })}
