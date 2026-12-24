@@ -73,6 +73,8 @@ picks the step.
   the other times by the clock. Each time carries its format and score. A dashed score such as "80 for
   2 of 4" is for a smaller block than the party, and a dash means no good seats. On phones the other times scroll
   on one line. From 980px they wrap, and the seat map sits beside the cinemas.
+- The cinema picker sits under the summary, on the line of Copy link and More, right above the days it
+  changes. With a cinema chosen, the summary names it, and the days, times and messages are for it alone.
 - Below 980px a chosen time opens its seats in a full-screen dialog. Close and Escape return to the
   same time in the list, and so does going back. From 980px
   choosing a time never moves the page, so in a short window the map may start partly below it.
