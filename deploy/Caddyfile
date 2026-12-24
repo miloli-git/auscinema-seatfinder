@@ -13,8 +13,23 @@
 #                for Caddy to fetch a real cert automatically.
 # UPSTREAM_API:  host:port of the api container (default api:3001).
 
+{
+	servers {
+		# {client_ip} is Cloudflare's visitor address, believed only from a private peer (the tunnel).
+		# Without that header, or from a public peer, it is the peer's own address.
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
 {$SITE_ADDRESS::8080} {
 	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
 
 	# API routes -> Fastify service. Keep in sync with the app's route list
 	# (packages/api/src/index.ts). Any new app.get/post route added there MUST be
@@ -24,13 +39,27 @@
 	# so the @api matcher no longer matches and every API call returns the SPA shell.
 	@api path /healthz /cinemas /sessions /seatmap /best /movies /together /catalog /options /availability
 	handle @api {
-		reverse_proxy {$UPSTREAM_API:api:3001}
+		reverse_proxy {$UPSTREAM_API:api:3001} {
+			# Replaces whatever the client sent: the API rate limit counts by this address.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	# Everything else: the SPA, with client-side routing fallback.
 	handle {
 		root * /srv
-		try_files {path} /index.html
-		file_server
+		# `route` keeps this order, so @page sees the path after the SPA fallback.
+		route {
+			try_files {path} /index.html
+			@page path / /index.html
+			# A stored page would come back with an old nonce, so never store or revalidate it.
+			request_header @page -If-None-Match
+			request_header @page -If-Modified-Since
+			header @page Cache-Control no-store
+			# The nonce is for the script Cloudflare adds to the page. Poster hosts, in order: Event, Hoyts,
+			# Reading, Village. To enforce the policy, drop "-Report-Only" from the header name.
+			header @page Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'nonce-{http.request.uuid}'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.eventcinemas.com.au https://imgix.hoyts.com.au https://d2apwscfoijj3f.cloudfront.net https://images.ctfassets.net; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			file_server
+		}
 	}
 }

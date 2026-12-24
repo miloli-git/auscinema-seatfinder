@@ -1,9 +1,9 @@
 # ST-4 TDD plan — Definition-of-Done contract
 
-Status: **active** (authored 2026-06-25, after ST-0 verified). Drives #40, #39, #29 (which absorbs
-#36/#37/#38). Read with `design/seats-together-design.md` § "ST-4 Web UI — LOCKED SPEC" and
-`docs/seats-together-handover.md`. This is a repo doc, not a GitHub issue — it is the target a
-`/dual-harness` loop converges on. Companion to `docs/ST-3-api-contract.md` / `docs/codex-review-loop.md`.
+Status: built (authored 2026-06-25). Drove #40, #39, #29 (which absorbed
+#36/#37/#38). Read with `design/seats-together-design.md` § "ST-4 Web UI — LOCKED SPEC".
+This is a repo doc, not a GitHub issue — it is the target a
+`/dual-harness` loop converges on. Companion to `docs/ST-3-api-contract.md`.
 
 ## How to use (loop-runnable)
 - Every acceptance criterion below has a **named test**. "Done" = every named test exists and is GREEN,
@@ -18,9 +18,9 @@ Status: **active** (authored 2026-06-25, after ST-0 verified). Drives #40, #39, 
    `[test-fix]` commit with a stated reason, before impl resumes.
 2. Tests are authored from this frozen contract, not from the implementation.
 3. Each layer is Codex-reviewed twice: test pre-impl, impl post-green. Codex prompts inline the
-   contract/shapes (never "read the repo") per `.claude/memory/reference_codex_review_inline_contracts`.
-4. Unattended smoke runs against a **local seeded pg fixture** (deterministic). The single **live-NAS
-   browser smoke** is Milo's Gate 3 — not automated.
+   contract/shapes (never "read the repo").
+4. Unattended smoke runs against a **local seeded pg fixture** (deterministic). The single **live
+   browser smoke** is a manual gate (Gate 3).
 
 ## Wire shapes this build pins (verified live 2026-06-25)
 `/together?chain=…&party=…&minScore=…` → `{ party, minScore, count, results: TogetherResult[] }` where
@@ -49,8 +49,7 @@ Web `Session` (target of Fork-1): `apps/web/src/types.ts` — `format: {kind,raw
 **Why:** the matrix cell needs `sold` (sessions exist, none bookable) vs `—` (no session). Today
 `/together` drops blockless sessions, so the two are indistinguishable.
 
-**Acceptance → tests** (file: `packages/api/src/together.test.ts`, disposable-pg via NAS docker
-test-runner, pattern already in that file):
+**Acceptance → tests** (file: `packages/api/src/together.test.ts`, disposable Postgres in Docker, pattern already in that file):
 - `L1.1 returns matched session with block === null when the session has no available block`
 - `L1.2 still returns block for sessions that have one (no regression)`
 - `L1.3 count includes blockless sessions; results length === count`
@@ -156,8 +155,8 @@ Flow asserted end-to-end:
 - **Exit:** harness green on an empty suite; fixture asserted. Unblocks L1∥L2.
 
 ## Sequence + gates
-`#40 → {#39 L1 ∥ #29 L2} → #29 L3 → #29 L4 → Codex SHIP → auto-deploy → Milo browser smoke (Gate 3)`
+`#40 → {#39 L1 ∥ #29 L2} → #29 L3 → #29 L4 → Codex SHIP → auto-deploy → manual browser smoke (Gate 3)`
 - L2c `sold` test mocks the `block:null` flag until #39 is green, then integrates (the one cross-stream
   coupling).
-- Human gates: **Codex SHIP** (whole diff) · **Milo browser smoke** (open seatfinder.miloli.org, matrix
+- Human gates: **Codex SHIP** (whole diff) · **manual browser smoke** (open seatfinder.miloli.org, matrix
   renders with both cinemas — `curl ≠ browser`). Do not autonomise across these.

@@ -1,8 +1,8 @@
 # #30 arc — frozen contracts (build/review agents key off this)
 
 Status: FROZEN for the autonomous arc. No agent may change a signature here without a receipt note
-explaining why. Build agent implements to these; Codex review agent tests against these. Source specs:
-`docs/30-tiered-refresh-spec.md`, `reviews/FRESHNESS-REVIEW.md`, `reviews/30-RALPH-PLAN-REVIEW.md`.
+explaining why. Build agent implements to these; Codex review agent tests against these. Source spec:
+[`30-tiered-refresh-spec.md`](30-tiered-refresh-spec.md).
 
 Decisions locked: Q1 defaults · Q2 tombstones-in-gated · Q3 ~30/tick/chain · Q4 sequence ·
 Q5 orchestrator-deploys · Q6 leave watches split · Q7 full-arc-with-receipts · Q8 full loop/phase ·
@@ -97,7 +97,7 @@ refresh_runs(
   tombstoned sessions where `disappeared_at < nowInstant - retentionMs` (+ their `session_seats` via FK
   cascade or explicit delete); recent tombstones retained. (Past-but-live-date purge is out of P30.2
   scope — `/together` already hides them.)
-- Migration applied on NAS BEFORE the API code that references `disappeared_at` deploys.
+- Migration applied on the server BEFORE the API code that references `disappeared_at` deploys.
 
 ## C7 — `/together` freshness metadata (P30.3)
 Top-level **additive** keys (existing `party`/`minScore`/`count`/`results` unchanged):
@@ -159,7 +159,7 @@ listSessions({ cinemaIds: string[] }) -> Session[]   // union, dedupe by session
   NO insert/re-enable/disable from that call persists (wrap the reconciliation in one transaction).
 - Natural key EXCLUDES the date window: changing only `dateFrom`/`dateTo` of an existing watch is
   `unchanged` (same natural key), not a new watch.
-- P30.4 watch set (resolved from Milo's cinemas): Event `[15,66,96]` (George St/Parramatta/IMAX),
+- P30.4 watch set (first set; `deploy/watches.json` is the current one): Event `[15,66,96]` (George St/Parramatta/IMAX),
   Hoyts `[BROADW,SHOWGR]` (Broadway/EQ), Reading `[auburn]`. Village unwatched (stays `not_cached`).
   `dateFrom` bumped off the stale hardcoded date to a current window.
 
@@ -167,10 +167,10 @@ listSessions({ cinemaIds: string[] }) -> Session[]   // union, dedupe by session
 
 ## Phase receipts (Q7 — orchestrator gates on these; resume from last green, never replay arc)
 Each phase leaves: commit SHA · frozen tests added · local tests green · Codex review verdict ·
-live/NAS evidence where the phase deploys. Receipts appended to `reviews/30-RECEIPTS.md`.
+live evidence where the phase deploys.
 
-- **P30.1** freshness MVP → DEPLOY + live NAS gate (fresh `refresh_runs` row, lock held, no overlap)
+- **P30.1** freshness MVP → DEPLOY + live gate (fresh `refresh_runs` row, lock held, no overlap)
   BEFORE P30.2 starts.
-- **P30.2** tombstones → additive migration applied on NAS before API code deploys; fix-forward on fail.
+- **P30.2** tombstones → additive migration applied on the server before API code deploys; fix-forward on fail.
 - **P30.3** freshness metadata + dead-man alert → freeze C7 JSON before API/web work.
 - **#41** fan-out → if fails, keep split-watch workaround; does not block prior phases.

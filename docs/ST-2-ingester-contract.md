@@ -39,7 +39,6 @@ and `blocks.ts` filters `score < minScore` itself at query time. Storing only `>
 would irreversibly discard seats and break downward minScore tunability. Resolution: **store ALL
 available scored seats** (a superset the `/together` query filters down). `watch.min_score` is NOT a
 storage filter here. This satisfies the available-only invariant and the design's tunability goal.
-Flagged for Milo.
 
 ## Public API (stable import surface — `@auscinema/ingester`)
 
@@ -187,7 +186,7 @@ and sold are NOT stored; available cols stored are `{1,2,3,6,7}` (note the gap a
 `toSeatUpserts` over this ⇒ 5 rows (cols 1,2,3,6,7), each `areaKind === "standard"`.
 
 ## Done-when
-- Suite green (0 failures) against the disposable Postgres on the NAS.
+- Suite green (0 failures) against the disposable Postgres.
 - Codex adversarial review: no unresolved CRITICAL/HIGH.
 - One live `ingest --once` against the live `seatfinder` db writes rows; re-run is idempotent
   (counts stable). Then STOP — no API/UI, no `api` DATABASE_URL wiring.

@@ -1,7 +1,7 @@
 # #30 — Scheduled tiered cache refresh (spec)
 
-Status: SPEC (pre-build). Source for a later dual-harness build. Companion review:
-`reviews/FRESHNESS-REVIEW.md` (Codex, SOUND-WITH-CHANGES). Backlog issue #30.
+Status: built (issue #30). This is the design rationale; the frozen interfaces are in
+[`30-CONTRACTS.md`](30-CONTRACTS.md). "Today" and "current state" below mean June 2026, before the build.
 
 ## Goal
 
@@ -50,8 +50,7 @@ Don't run separate per-tier cron jobs. One scheduler selects *due* sessions by c
 
 ### 3. Scheduler runtime
 - Run as a **compose service** in the existing stack (`refresh` worker alongside `api`/`web`/`db`),
-  restart policy `unless-stopped`. Self-contained; no external cron. (Matches the primer's
-  "hourly compose loop" intent but age-driven, not fixed-interval.)
+  restart policy `unless-stopped`. Self-contained; no external cron. Age-driven, not fixed-interval.
 - Tick every ~15 min; each tick = acquire lock → discover-if-due → select due sessions under budget
   → refresh → record metrics → release.
 
@@ -83,8 +82,8 @@ Don't run separate per-tier cron jobs. One scheduler selects *due* sessions by c
   disappeared, plus per-tier cache-age. Track the churn signals the review wants: exact block still
   available, exact gone but alternate found, no live block, cache age at click (the last two come
   from the drill-in path).
-- **Alert on cache age** exceeding a threshold (dead-man), not just worker exit — reuse the project's
-  Discord error webhook ([[.claude/memory/reference_error_alert_webhook]] pattern).
+- **Alert on cache age** exceeding a threshold (dead-man), not just worker exit, through an
+  optional webhook (`REFRESH_DEAD_MAN_WEBHOOK`).
 
 ## Non-goals (explicitly deferred)
 - **Per-session scheduled timers** — rejected (redundant with the live confirm, more load).
@@ -108,14 +107,16 @@ Don't run separate per-tier cron jobs. One scheduler selects *due* sessions by c
 - **P30.4 — coverage:** enable watches for Hoyts/Reading/Village (coordinate with **#41** Event
   multi-cinema fan-out) + empty-chain "not cached yet" UI semantics (distinct from no-sessions/sold).
 
-## Open decisions (need Milo's call before build)
+## Decisions that were open before the build
+Settled in `30-CONTRACTS.md`: defaults accepted, tombstones included, #41 built before P30.4.
+
 1. TTL values (1h / 6h / 24h) + tick interval (15m) — accept defaults or tune?
 2. Tombstones (P30.2) now or deferred — it needs a schema migration; the cache is otherwise correct
    for future dates, just keeps disappeared sessions.
 3. Per-chain politeness budget numbers (fetches/tick) — set conservative and raise from metrics?
 4. P30.4 coverage depends on #41 — sequence #30 P30.1–P30.3 first, then #41, then P30.4?
 
-## Test requirements (for the eventual dual-harness build, P30.1)
+## Test requirements (P30.1)
 1. tier(date) maps correctly across AU/Sydney midnight + DST boundary (no off-by-one).
 2. due-selection: a session is selected iff `age >= ttl(tier)`; jitter keeps it within ±band.
 3. advisory lock: a second concurrent tick acquires nothing and no-ops (no double sweep).
