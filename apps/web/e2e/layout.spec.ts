@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { availabilityResponse, CINEMA, DAY, MOVIE, optionsResponse } from "./fixtures/movies.fixture";
+import { availabilityResponse, catalogResponse, CINEMA, DAY, MOVIE, optionsResponse } from "./fixtures/movies.fixture";
 import { installRoutes } from "./fixtures/routes";
 
 const TAP = 44;
@@ -134,3 +134,38 @@ test("both fonts come from the site, and the text barely moves when they arrive"
   const after = await film.boundingBox();
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
 });
+
+for (const width of [390, 768, 1280]) {
+  test(`film cards in a row share a top and a bottom at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installRoutes(page, baseURL!);
+    const names = ["Up", "A Film With a Title Long Enough to Take Several Lines on Any Card", "No Poster", "Heat"];
+    await page.route("**/catalog", (route) =>
+      route.fulfill({
+        json: {
+          ...catalogResponse(),
+          titles: names.map((title, i) => ({
+            movieKey: `event:row-${i}`,
+            chain: "event",
+            title,
+            sessionCount: 9 - i,
+            posterUrl: title === "No Poster" ? null : "/favicon.svg",
+          })),
+        },
+      }),
+    );
+    await page.goto("/");
+    await expect(page.locator(".postercard")).toHaveCount(names.length);
+    const uneven = await page.locator(".postercard").evaluateAll((cards) => {
+      const rows = new Map<number, Set<number>>();
+      for (const card of cards) {
+        const { top } = card.closest("li")!.getBoundingClientRect();
+        const caption = card.querySelector(".postercard__caption")!.getBoundingClientRect();
+        if (Math.abs(card.getBoundingClientRect().top - top) > 0.5) return "a card is off its row";
+        rows.set(Math.round(top), (rows.get(Math.round(top)) ?? new Set()).add(Math.round(caption.bottom)));
+      }
+      return [...rows.values()].filter((bottoms) => bottoms.size > 1).length;
+    });
+    expect(uneven).toBe(0);
+  });
+}

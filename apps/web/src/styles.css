@@ -1538,7 +1538,8 @@ input[type="checkbox"] {
   }
 }
 .movielist__row {
-  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Poster card = image on top, solid colour-block caption underneath, radius 0, no shadows — gutters
@@ -1560,10 +1561,14 @@ input[type="checkbox"] {
   font: inherit;
   transition: transform 0.14s var(--ease);
 }
-.postercard--button:hover {
-  transform: translateY(-2px);
+/* Touch screens keep :hover after a tap, which would leave one card out of line. */
+@media (hover: hover) {
+  .postercard--button:hover {
+    transform: translateY(-2px);
+  }
 }
 .postercard__art {
+  flex: none;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   background: var(--cloud);
