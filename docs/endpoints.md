@@ -217,17 +217,30 @@ movie). Instead **`listCinemas` dedupes the `cinema` objects out of one unfilter
 
 ### Seat map - Vista layout (open)
 ```
-GET /api/session/seat-map?cinemaId={cinemaId}&sessionId={sessionId}
+GET /api/session/seat-map?clientClass=WWW&cinemaId={cinemaId}&sessionId={sessionId}
 ```
-- Open, 200. **Keyed on BOTH cinemaId + sessionId.** Bare **array of areas**:
+- Open, 200. **Keyed on BOTH cinemaId + sessionId.** `clientClass=WWW` is required since December
+  2026: without it the route answers 400. Bare **array of areas**:
   `[{ areaCategoryCode, areaNumber, description, rows:[ { physicalName, id, name, seats:[ Cell ] } ] }]`.
 - `Cell`: `{ id, seatId(e.g. "A5"), row(label "A"), position:{ row:int, column:int }, status:int,
-  seatStatus:"available"|"unavailable", description, areaCategoryCode, isStandard, isWheelChair,
-  isCarerSeat, isRecliner, isLounge, isSofa, isDayBed, isBeanBag }`.
-- Status: `seatStatus:"available"` ⇒ available; `seatStatus:"unavailable"` on a **real seat**
-  (has `seatId`, `status:0`) ⇒ **sold/booked**; `isCarerSeat` ⇒ companion. **Structural gaps/aisles**
-  are cells with `status:-1`, empty `seatId`, id like `"A-empty-1"` ⇒ mapped to `spacer`.
-  Missing/bogus `sessionId` returns `[]`; missing required params returns `400 {"title":"Input error"}`.
+  available:bool, seatType, seatStyle, description, areaCategoryCode }`. Until December 2026 it carried
+  `seatStatus` and `is...` flags instead; those are gone.
+- `seatType` seen so far: `standard`, `recliner`, `daybed`, `bean-bag`, `carer`, `wheelchair`. Gold Class
+  rooms use `standard`. `bean-bag` is a single seat in the front rows of Vjunior rooms, in an area described
+  only as `Standard`.
+- `status` seen so far: `0` plain seat, `3` wheelchair, `7` carer, `2` and `5` always with
+  `available:false` (seats Village holds back), `-1` gap.
+- Mapping: **free only when `available:true`, `status:0` and a bookable `seatType` all agree.**
+  `available:false` ⇒ `sold` for status 0/3/7, otherwise `unavailable`. Carer ⇒ `companion`, wheelchair ⇒
+  `special`, so neither is offered as a pick. Anything unknown or missing ⇒ `unavailable`.
+  **Structural gaps/aisles** are cells with `status:-1`, empty `seatId`, id like `"A-empty-1"` ⇒ `spacer`.
+- `seatsAvailable` in the sessions feed equals the cells with `available:true`, carer and wheelchair
+  included (checked on three rooms, 24 December 2026).
+- Missing/bogus `sessionId` returns `[]`; missing required params returns `400 {"title":"Input error"}`.
+
+### Booking page
+`/order/seats?cinemaId={cinemaId}&sessionId={sessionId}`. The older `/order/tickets` page shows an error.
+No cinema-only page address is known, so `Cinema.url` is left out.
 
 ### Geometry - EXPOSED (explicit grid coordinates)
 Each seat carries `position.row` and `position.column` ints - true geometry, not array order. Vista
@@ -235,13 +248,19 @@ numbers `position.row` front→back **DESCENDING** (front row = highest) and `po
 left→right **DESCENDING**; the adapter negates both so core gets higher=further-back and col
 increasing left→right (same encoding as Event/Reading). Scoring is geometry-correct, not approximate.
 
+**`position.row` restarts at 0 in every area; columns share one grid.** A room with daybeds, recliners and
+standard seats has three rows numbered 0. The adapter puts areas behind one another by row letter, and a
+letter that appears in two areas is one row. A walkway row is sent as `position.row:-1`; it keeps
+its place in the list, so one listed before the first lettered row is in front of it.
+
 ### Adapter status
 `VillageAdapter` **implemented** - `packages/adapters/village/`. GET-only injectable `fetchJson`
 (no token, no POST). The seat route needs cinemaId + sessionId but `getSeatMap` only receives a
 session id - so `Session.id` is encoded as `"{cinemaId}|{sessionId}"` and split back there
 (cf. Hoyts/Reading). Areas keyed by Vista `areaCategoryCode`. Fixtures:
 `packages/adapters/village/fixtures/` (`sessions.json` (5 hits over 2 cinemas, movie+date filtered),
-`seats.albury-400853.json` (available/sold/spacer/wheelchair/carer), `seats.vpremium-329077.json`).
+`seats.standard.json` (four rows of a standard room), `seats.daybed-330-627883.json` (daybed, recliner
+and standard areas), `seats.vjunior.json` (bean bags in front of standard seats)).
 Offline `node --test` parses them; `npm test -w @auscinema/adapter-village` is green; wired into the
-API + watcher registries. **Verified live end-to-end: 23 cinemas → 395 sessions @ cinema 027 →
-112-seat map with geometry (79 available / 10 sold / 21 spacers / 2 companion).**
+API + watcher registries. **Checked against live maps on
+24 December 2026: standard, Gold Class, recliner and daybed rooms, taken seats identical to Village's answer.**
