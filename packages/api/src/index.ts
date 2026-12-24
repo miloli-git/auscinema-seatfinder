@@ -547,6 +547,8 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
       global: true,
       max: rl.max,
       timeWindow: rl.windowMs,
+      // The plugin's own key puts all IPv6 visitors of one /64 network in one bucket.
+      keyGenerator: (req) => req.ip,
       errorResponseBuilder: (_req, ctx) => {
         const err = new Error("rate limit exceeded") as Error & { statusCode?: number };
         err.statusCode = ctx.statusCode; // 429
