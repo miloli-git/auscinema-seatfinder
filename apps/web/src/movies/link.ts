@@ -148,6 +148,14 @@ export function parseLink(search: string, today: string): { link: FilmLink; issu
   };
 }
 
+/** The party for one day, which Plan group can set apart from the others. */
+export const partyOn = ({ groupMode, dayCounts, party }: FilmLink, day: string | null): number =>
+  groupMode ? ((day !== null && dayCounts.get(day)) || Math.max(MIN_GROUP, party)) : party;
+
+/** The sort for the next film: one the reader chose, or that film's default. */
+export const carriedSort = ({ sort, groupMode }: FilmLink): Lens =>
+  sort === defaultSort(groupMode) ? defaultSort(false) : sort;
+
 /** The part of a link that every page shares. Changed on one page, it is changed on all. */
 export type Choices = Pick<FilmLink, "cinema" | "party" | "minScore">;
 

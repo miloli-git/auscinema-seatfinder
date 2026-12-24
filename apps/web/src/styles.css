@@ -805,6 +805,14 @@ input[type="checkbox"] {
   letter-spacing: -0.005em;
   color: var(--ink);
 }
+.hero__film {
+  display: block;
+}
+.hero__session {
+  display: block;
+  font-size: var(--t-sm);
+  margin-top: 2px;
+}
 .hero__title small {
   display: block;
   font-family: var(--sans);
@@ -1115,11 +1123,18 @@ input[type="checkbox"] {
   z-index: 20;
 }
 .stickybook .lbl {
+  min-width: 0;
   font-size: var(--t-sm);
   color: var(--ink-2);
 }
 .stickybook .lbl b {
   color: var(--ink);
+}
+.stickybook__film {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .stickybook .btn {
   margin-left: auto;
@@ -1173,6 +1188,14 @@ input[type="checkbox"] {
   font-size: var(--t-lg);
   font-weight: 700;
   color: var(--ink);
+}
+.cinemahits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .movielist__sort {
   display: flex;
@@ -1229,7 +1252,12 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-3);
+}
+/* On two lines the link would run into "Not listed?" above it. */
+.movielist__party .linkbtn {
+  white-space: nowrap;
 }
 .movielist__party .stepper {
   flex: none;
@@ -1262,6 +1290,13 @@ input[type="checkbox"] {
   font-family: var(--geo);
   font-size: var(--t-lg);
   line-height: 1.25;
+}
+.movielist__at h2:focus {
+  outline: none;
+  box-shadow: none;
+}
+.movielist__at .chipbtn {
+  margin: 0;
 }
 .movielist__at p {
   margin: 0;
@@ -1717,6 +1752,9 @@ input[type="checkbox"] {
   gap: var(--sp-1);
   font-size: var(--t-sm);
 }
+.form .stepper__control {
+  width: fit-content;
+}
 .stepper__label {
   color: var(--ink-2);
 }
@@ -1989,6 +2027,13 @@ html:has(.sheet[open]) {
 }
 .sheet .hero__title {
   font-size: var(--t-md);
+}
+/* A long title would push the map off a phone. The bar beside Book has it too. */
+.sheet .hero__film {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .sheet .hero__book {
   display: none;

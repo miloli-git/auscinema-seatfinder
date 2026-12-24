@@ -1,8 +1,10 @@
 import { useMemo, type ReactNode } from "react";
-import { chainLabel, DEFAULT_MIN_SCORE, relativeTimeAgo } from "../format";
-import { CinemaChoice, nameOf, refOf } from "./CinemaChoice";
+import { flushSync } from "react-dom";
+import { ApproximateNote } from "../components/ApproximateNote";
+import { chainLabel, DEFAULT_MIN_SCORE } from "../format";
+import { CinemaChoice, cinemasNamed, nameOf, refOf } from "./CinemaChoice";
 import { CinemaFilmList } from "./CinemaFilmList";
-import { cinemaFilms } from "./cinemaFilms";
+import { checkedLine, cinemaFilms } from "./cinemaFilms";
 import { isCinema, type CinemaRef } from "./film";
 import { groupTitles, matchesSearch, type TitleGroup } from "./grouping";
 import { blockTextColor, blockTokenFor } from "./palette";
@@ -99,10 +101,21 @@ export function MovieList({
   );
   const options = atCinema.status === "ready" ? atCinema.options : atCinema.status === "loading" ? atCinema.last : null;
   const there = useMemo(() => options && cinemaFilms(groups, options, now, sortMode), [groups, options, now, sortMode]);
+  const checked = there && checkedLine(there.checks);
   const found = there?.films.filter((f) => matchesSearch(f.film, query)) ?? [];
   const place = cinema && cinemas.find((c) => isCinema(cinema, refOf(c)));
   const placeName = place ? nameOf(place) : "this cinema";
   const together = party === 1 ? "for 1" : `for ${party} together`;
+
+  const named = cinemasNamed(cinemas, query).filter((c) => !isCinema(cinema, refOf(c)));
+  const pickNamed = (c: CatalogCinema): void => {
+    // The words named the cinema, so left in place they would hide its films.
+    flushSync(() => {
+      onQueryChange("");
+      onCinemaChange(refOf(c));
+    });
+    document.getElementById("at-cinema")?.focus({ preventScroll: true });
+  };
 
   const seeAll = (
     <button type="button" className="linkbtn" onClick={() => onCinemaChange(null)}>
@@ -180,6 +193,18 @@ export function MovieList({
         />
       </label>
 
+      {named.length > 0 && (
+        <ul className="cinemahits" aria-label="Cinemas with this name">
+          {named.map((c) => (
+            <li key={`${c.chain}:${c.id}`}>
+              <button type="button" className="btn btn--ghost" onClick={() => pickNamed(c)}>
+                See what is on at {nameOf(c)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="movielist__where">
         {cinemas.length > 0 && <CinemaChoice cinemas={cinemas} chosen={cinema} onChange={onCinemaChange} />}
         <div className="movielist__party">
@@ -196,18 +221,19 @@ export function MovieList({
       {cinema && (
         <section className="movielist__at" aria-labelledby="at-cinema" aria-busy={atCinema.status === "loading"}>
           <div>
-            <h2 id="at-cinema">On at {placeName}</h2>
+            <h2 id="at-cinema" tabIndex={-1}>On at {placeName}</h2>
             <p role="status">
               {atCinema.status === "loading"
                 ? `Checking seats ${together}…`
                 : atCinema.status === "ready" && `Good seats ${together} score ${minScore} or more.`}
-              {atCinema.status === "ready" && there?.oldestCheck && ` Oldest check: ${relativeTimeAgo(there.oldestCheck)}.`}
+              {atCinema.status === "ready" && checked && ` ${checked}`}
             </p>
             {minScore !== DEFAULT_MIN_SCORE && (
               <button type="button" className="linkbtn" onClick={onMinScoreReset}>
                 Use the usual {DEFAULT_MIN_SCORE}
               </button>
             )}
+            {options?.some((o) => o.geometryConfidence === "approximate") && <ApproximateNote />}
           </div>
           {cinemaPart()}
         </section>

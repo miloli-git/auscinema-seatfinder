@@ -20,6 +20,8 @@ import {
   isSession,
   MIN_GROUP,
   otherListings,
+  partyOn as partyOnDay,
+  sameCinema as isSameCinema,
   SESSION_GONE,
   sessionUnchecked,
   sessionUnknown,
@@ -59,6 +61,8 @@ interface Props {
   /** Steps back to the page the map was opened from: this one, or the film list. */
   onCloseMap: () => void;
   onBack: () => void;
+  /** Opens the live search for this film on the day on screen. */
+  onSearchLive: (day: string | null) => void;
 }
 
 /** The first day with good seats, else the first with good seats when last checked, else the first with sessions. */
@@ -99,12 +103,13 @@ export function FilmScreen({
   onMapOpen,
   onCloseMap,
   onBack,
+  onSearchLive,
 }: Props) {
   const { party, groupMode, dayCounts, sort: lens, session, cinema } = link;
   const [moreOpen, setMoreOpen] = useState(false);
 
   const groupParty = Math.max(MIN_GROUP, party);
-  const partyOn = (date: string): number => (groupMode ? (dayCounts.get(date) ?? groupParty) : party);
+  const partyOn = (date: string): number => partyOnDay(link, date);
 
   const state = useFilm(
     {
@@ -208,21 +213,31 @@ export function FilmScreen({
     if (dayToKeep !== null) onChange({ day: dayToKeep });
   }, [dayToKeep, onChange]);
 
+  // The day the reader chose and the cinema it was chosen at, so changing back brings it back.
+  const chosenDay = useRef<{ day: string; cinema: CinemaRef | null } | null>(null);
   const pickCinema = (next: CinemaRef | null): void => {
     const inNext = (o: Option): boolean => next === null || isCinema(next, o);
     // A day chosen for its good seats stays only if this cinema has some too.
-    const keepDay = next === null || listing?.options.some((o) => o.date === picked && inNext(o) && hasGoodSeats(o));
+    if (picked !== null && picked !== chosenDay.current?.day) chosenDay.current = { day: picked, cinema };
+    const mine = chosenDay.current;
+    const keepDay =
+      mine !== null &&
+      (next === null ||
+        isSameCinema(next, mine.cinema) ||
+        listing?.options.some((o) => o.date === mine.day && inNext(o) && hasGoodSeats(o)));
     onMoveOn();
     onChange({
       cinema: next && { chain: next.chain, cinemaId: next.cinemaId },
-      ...(!(selected && inNext(selected)) && { session: null, ...(!keepDay && { day: null }) }),
+      ...(!(selected && inNext(selected)) && { session: null, day: keepDay ? mine.day : null }),
     });
   };
   const pickDay = (date: string): void => {
     onMoveOn();
+    chosenDay.current = { day: date, cinema };
     onChange({ day: date, session: null });
   };
   const pickSession = (option: Option, fromKeyboard: boolean): void => {
+    chosenDay.current = { day: option.date, cinema };
     flushSync(() => {
       onMoveOn();
       onChange({ day: option.date, session: { chain: option.chain, sessionId: option.sessionId } });
@@ -250,10 +265,12 @@ export function FilmScreen({
   };
   const changeGroupMode = (on: boolean): void => onChange({ groupMode: on, sort: defaultSort(on) });
 
+  const title = displayMovieTitle(group.displayTitle, group.entries[0]!.chain);
   // The opening day moves as seats sell, so a copied link names the day on screen.
   const shareUrl = `${window.location.origin}${window.location.pathname}${formatLink({ ...link, day })}`;
   const seatPanel = (option: Option, onClose: () => void, inSheet: boolean) => (
     <OptionSeatMapPanel
+      filmTitle={title}
       option={option}
       party={partyOn(option.date)}
       minScore={minScore}
@@ -276,7 +293,7 @@ export function FilmScreen({
         </button>
         <div>
           <h2 className="movieforward__title" tabIndex={-1} ref={headingRef}>
-            {displayMovieTitle(group.displayTitle, group.entries[0]!.chain)}
+            {title}
           </h2>
           {chosen && (
             <p className="movieforward__at">
@@ -377,6 +394,12 @@ export function FilmScreen({
               ))}
             </ul>
           )}
+          <p className="movielist__coverage">
+            Not listed?{" "}
+            <button type="button" className="linkbtn" onClick={() => onSearchLive(day)}>
+              Search another cinema
+            </button>
+          </p>
         </div>
         {sideBySide && (
           <div className="filmstage__panel">

@@ -48,11 +48,11 @@ const OPTION: Option = {
 };
 
 type Fetcher = Parameters<typeof useSeatMap>[1];
-type PanelProps = Omit<ComponentProps<typeof OptionSeatMapPanel>, "seats"> & { fetchSeatMap: Fetcher };
+type PanelProps = Omit<ComponentProps<typeof OptionSeatMapPanel>, "seats" | "filmTitle"> & { fetchSeatMap: Fetcher };
 
 /** The panel with its map, as the film screen puts them together. */
 function Panel({ fetchSeatMap, ...props }: PanelProps) {
-  return <OptionSeatMapPanel {...props} seats={useSeatMap(props.option, fetchSeatMap)} />;
+  return <OptionSeatMapPanel filmTitle="Dune" {...props} seats={useSeatMap(props.option, fetchSeatMap)} />;
 }
 
 describe("OptionSeatMapPanel", () => {

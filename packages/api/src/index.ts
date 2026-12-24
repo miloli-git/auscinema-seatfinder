@@ -938,9 +938,15 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     // sessions). `names` picks one deterministic name per (chain, movie_id) via the same DISTINCT ON /
     // NULLS LAST convention as `movies`/`cinemas`; `counts` aggregates session_count over the same
     // liveness-filtered set.
-    const titlesWhere = [`disappeared_at IS NULL`, `date >= $${params.length + 1}`];
+    // A card names each chain in `titles`, so a chain whose sessions have all started is left out.
+    // start_time holds the local wall time, so it is compared as text and never as an instant.
+    const titlesWhere = [
+      `disappeared_at IS NULL`,
+      `date >= $${params.length + 1}`,
+      `(start_time IS NULL OR to_char(start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') >= $${params.length + 2})`,
+    ];
     if (chain !== undefined) titlesWhere.push(`chain = $1`);
-    const titlesParams = [...params, sydneyToday];
+    const titlesParams = [...params, sydneyToday, `${sydneyToday}T${sydneyTime(now)}`];
     // #75 review follow-up: same cross-row fallback /options already applies to cinemaName/movieTitle
     // (§5, #67) — a blank/NULL title within the liveness-filtered `live` set self-heals from the most
     // recently fetched non-blank movie_name cached ANYWHERE for the same (chain, movie_id), including
@@ -1006,7 +1012,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     };
   });
 
-  // GET /options — cache-only ranked (cinema, session) candidates for one movieKey (#47a contract), or
+  // GET /options: cache-only ranked (cinema, session) candidates for one movieKey (#47a contract), or
   // for every film at one cinema when `chain` and `cinemaId` come without a movieKey.
   // Same requirePool() cache-only pattern as /together; no live adapter calls, ever.
   app.get("/options", async (req: FastifyRequest) => {

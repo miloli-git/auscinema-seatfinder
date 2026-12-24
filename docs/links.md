@@ -27,7 +27,9 @@ shared by every page, the film list included. The others need a `film`.
 | `min` | Minimum score, 0 to 100 | The site's usual minimum |
 | `session` | `chain:id`, split at the first colon, where the chain is `event`, `hoyts`, `reading` or `village`. Opens that session's seat map, on its own day | No seat map |
 
-`/?view=search` opens "Search another cinema". What you fill in there is not in the address.
+`/?view=search` opens "Search another cinema". What you fill in there is not in the address. Opened from a
+film, it starts with that film, party and day, and a party changed there goes back with you.
+In Plan group it goes back as the count for that day, at least 2, and the other days keep theirs.
 
 - **No chain ids for films.** They change, and each chain has its own. When a chain lists the same title
   twice, the listing with more sessions has the plain name, and the other adds its chain: `dune.hoyts`,
@@ -66,5 +68,7 @@ Unknown parameters are ignored and removed. If the film list cannot load, the ad
 - The cinema, party and minimum score on screen go along to the page you go back or forward to. The
   exception is a rare seats card, which sets its own cinema and a party of two: going back to the list
   brings back what the list had, unless you changed them on the way.
+- Going forward to a seat map opened from the list, after choosing another cinema there, opens the film at
+  that cinema with no map: the session was at the other one.
 - Settings, another day and another time rewrite the current step, so going back never replays them, and
   closing the seat map keeps them. Closing it also stays on the day of its session.

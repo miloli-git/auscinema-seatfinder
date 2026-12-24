@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { SearchStart } from "../components/QueryForm";
 import { DEFAULT_MIN_SCORE } from "../format";
 import { fetchFilmCatalog, type FilmCatalog } from "./api";
 import { refOf } from "./CinemaChoice";
 import { FilmScreen } from "./FilmScreen";
 import { groupTitles, type TitleGroup } from "./grouping";
-import { CINEMA_UNCOVERED, nameFilms, sameCinema, type FilmLink } from "./link";
+import { CINEMA_UNCOVERED, nameFilms, partyOn, sameCinema, type FilmLink } from "./link";
 import { LinkNotice } from "./LinkNotice";
 import { MovieList } from "./MovieList";
+import { displayMovieTitle } from "./present";
 import { PAIR } from "./RareSeats";
 import type { SortMode } from "./sort";
 import type { CinemaOption, RareSession } from "./types";
 import { useCinemaOptions } from "./useCinemaOptions";
-import { useLink } from "./useLink";
+import { useLink, type CarriedParty } from "./useLink";
 
 type CatalogState =
   | { status: "loading" }
@@ -19,15 +21,21 @@ type CatalogState =
   | { status: "error"; error: string };
 
 interface Props {
-  /** Opens the live search, which reaches cinemas the cache does not cover. */
-  onSearchLive: () => void;
+  /** Opens the live search, which reaches cinemas the cache does not cover. A film page says what to start with. */
+  onSearchLive: (start?: SearchStart) => void;
+  /** The party last chosen, here or in the live search. null goes by the address. */
+  party?: CarriedParty | null;
+  /** Tells the live search the party, and the one on screen, for when someone goes forward to it. */
+  onParty?: (party: CarriedParty, shown: number) => void;
 }
 
 /** The film list, then one film. */
-export function MovieFirstView({ onSearchLive }: Props) {
+export function MovieFirstView({ onSearchLive, party = null, onParty }: Props) {
   const [state, setState] = useState<CatalogState>({ status: "loading" });
   const films = state.status === "ready" ? state.films : null;
-  const { link, notices, change, correct, clearNotices, openFilm, openList, closeMap, settle, setMapOpen } = useLink(films);
+  const { link, notices, change, correct, clearNotices, openFilm, openList, closeMap, settle, setMapOpen } = useLink(films, party);
+  const partyShown = partyOn(link, link.day);
+  useEffect(() => onParty?.({ party: link.party, bySearch: false }, partyShown), [onParty, link.party, partyShown]);
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("sessions");
 
@@ -88,7 +96,7 @@ export function MovieFirstView({ onSearchLive }: Props) {
         )}
         <p className="movielist__coverage">
           {state.status === "error" && "You can still ask a cinema directly. "}
-          <button type="button" className="linkbtn" onClick={onSearchLive}>
+          <button type="button" className="linkbtn" onClick={() => onSearchLive()}>
             Search another cinema
           </button>
         </p>
@@ -164,6 +172,17 @@ export function MovieFirstView({ onSearchLive }: Props) {
       onMapOpen={setMapOpen}
       onCloseMap={closeMap}
       onBack={openList}
+      onSearchLive={(day) => {
+        // A party set in the search comes back to this day, which the address may not name yet.
+        settle(link.groupMode ? day : undefined);
+        const titles = film.entries.map((e) => e.title);
+        const name = displayMovieTitle(film.displayTitle, film.entries[0]!.chain);
+        onSearchLive({
+          film: { name, titles, movieKeys: film.entries.map((e) => e.movieKey) },
+          party: partyOn(link, day),
+          date: day,
+        });
+      }}
     />
   );
 }
