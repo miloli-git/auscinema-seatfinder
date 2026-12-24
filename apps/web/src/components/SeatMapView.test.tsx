@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
+import { OpenHelp } from "./HelpDialog";
 import { SeatMapView } from "./SeatMapView";
 import type { ScoredSeatMap, Seat } from "../types";
 
@@ -33,18 +34,20 @@ function map(): ScoredSeatMap {
 }
 
 describe("SeatMapView geometry confidence chip (#52)", () => {
-  it("renders the approximate-geometry chip when confidence is 'approximate'", () => {
-    const { container, getByText } = render(
-      <SeatMapView map={{ ...map(), chain: "hoyts", geometryConfidence: "approximate" }} topN={3} />,
+  it("shows a chip that opens the help when confidence is 'approximate'", () => {
+    const openHelp = vi.fn();
+    const { container, getByRole } = render(
+      <OpenHelp.Provider value={openHelp}>
+        <SeatMapView map={{ ...map(), chain: "hoyts", geometryConfidence: "approximate" }} topN={3} />
+      </OpenHelp.Provider>,
     );
-    const chip = getByText("Seat positions approximate");
-    expect(chip).not.toBeNull();
-    expect(chip.getAttribute("title")).toEqual(
+    const chip = getByRole("button", { name: "Seat positions approximate ?" });
+    expect(chip).toHaveAttribute(
+      "title",
       "Hoyts doesn't publish seat coordinates; positions are inferred from order.",
     );
-    expect(chip.getAttribute("aria-label")).toEqual(
-      "Seat positions approximate: Hoyts doesn't publish seat coordinates; positions are inferred from order.",
-    );
+    fireEvent.click(chip);
+    expect(openHelp).toHaveBeenCalledOnce();
     expect(container.querySelectorAll(".confidence-chip")).toHaveLength(1);
     expect(container.querySelector(".grid")?.getAttribute("aria-label")).toContain(
       "Seat positions are approximate",
@@ -117,4 +120,11 @@ describe("SeatMapView highlightSeatIds (L3.4 / #36)", () => {
     const { container } = render(<SeatMapView map={map()} topN={3} highlightSeatIds={["ZZ"]} />);
     expect(container.querySelectorAll(".seat--hi")).toHaveLength(0);
   });
+});
+
+it("the legend explains the empty outline and what the hatch covers", () => {
+  const { container } = render(<SeatMapView map={map()} topN={1} />);
+  const legend = container.querySelector(".legend");
+  expect(legend).toHaveTextContent("free, low score");
+  expect(legend).toHaveTextContent("sold or set aside");
 });

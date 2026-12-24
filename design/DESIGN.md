@@ -43,7 +43,10 @@ picks the step.
 
 - Weak seats can be booked but are not worth choosing: an empty outline, where a sold seat is filled and
   hatched. The outline must stay visible: at least 2.68:1 on the room and 2.13:1 against a sold seat. `apps/web/src/ramp.test.ts` checks both.
-- A sold seat is grey with a diagonal hatch, never red, so it does not depend on colour.
+- A sold seat is grey with a diagonal hatch, never red, so it does not depend on colour. Seats set aside,
+  such as for carers, look the same, and the legend says so.
+- Paired seats, such as couples seats, have an amber inner ring. On a weak seat the ring is a faint
+  brown, so it does not stand out more than a better seat.
 - One pick is outlined in white: the best seat for one person, or the best block for a party, never
   both. The line above the screen names the seats. A search of another cinema outlines as many single
   seats as its form asks for.
@@ -86,6 +89,8 @@ picks the step.
 - The address holds the view, as [`docs/links.md`](../docs/links.md) sets out. A film and a seat map are
   steps back; settings are not. "Copy link" sits by the film's summary, and in the dialog, which covers it.
 - A link that cannot be followed exactly opens the nearest view, and a quiet panel says what changed.
+- "?" in the header opens the help: how scores work, and what's new. The scores page fits one screen at
+  360x740. On an approximate seat map the chip opens it too, because on phones that map covers the header.
 - There are no tabs. The film list is the one way in, and "Search another cinema" sits under its search
   box.
 

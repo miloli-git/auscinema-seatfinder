@@ -9,3 +9,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** From CHANGELOG.md, set in whatsNew.ts. */
+declare const __RELEASES__: import("./changelog").Release[];

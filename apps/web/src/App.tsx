@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { HelpDialog, OpenHelp } from "./components/HelpDialog";
 import { QueryForm, DEFAULTS, type FormValues } from "./components/QueryForm";
 import { SessionCard } from "./components/SessionCard";
 import { SeatMapView } from "./components/SeatMapView";
@@ -163,9 +164,13 @@ export function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  const [helpOpen, setHelpOpen] = useState(false);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
+
   const sel = selectedRanked?.session;
 
   return (
+    <OpenHelp.Provider value={openHelp}>
     <div className="app">
       <header className="topbar">
         <div className="brand">
@@ -174,6 +179,9 @@ export function App() {
             AusCinema <b>Seat Finder</b>
           </h1>
         </div>
+        <button type="button" className="btn btn--ghost helpbtn" aria-label="How scores work" onClick={openHelp}>
+          ?
+        </button>
       </header>
 
       {mode === "films" && <MovieFirstView onSearchLive={openSearch} />}
@@ -314,6 +322,8 @@ export function App() {
       )}
 
       <SiteFooter />
+      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
     </div>
+    </OpenHelp.Provider>
   );
 }

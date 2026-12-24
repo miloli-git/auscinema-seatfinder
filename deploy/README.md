@@ -79,7 +79,8 @@ non-zero and prints the command that goes back.
 1. Set the version in the root `package.json` with `npm version 1.1.0 --no-git-tag-version`, which
    also updates the lockfile. It is the only place the version is written.
 2. In `CHANGELOG.md`, rename the Unreleased section to `## [1.1.0] - YYYY-MM-DD` and start a new empty
-   one above it. That section becomes the release notes.
+   one above it. That section becomes the release notes. "What's new" on the site shows its opening
+   paragraph, or the first sentence of its first three entries, so start with one or two plain sentences.
 3. Merge that to `main`, then tag the merge commit `v1.1.0` and push the tag.
 
 The release workflow stops if the tag and `package.json` differ or the changelog has no section for
