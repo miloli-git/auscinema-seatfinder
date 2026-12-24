@@ -5,7 +5,7 @@
 // production this fallback never fires — a real failure surfaces as a real error to the caller.
 
 import { API_BASE, fetchCatalog } from "../api";
-import type { AvailabilityResponse, CatalogCinema, CatalogTitle, OptionsResponse } from "./types";
+import type { AvailabilityResponse, CatalogCinema, CatalogTitle, OptionsResponse, RareSession } from "./types";
 import {
   AVAILABILITY_FIXTURE,
   AVAILABILITY_FIXTURES_BY_CHAIN,
@@ -76,19 +76,20 @@ export async function fetchOptions(q: OptionsQuery): Promise<OptionsResponse> {
   }
 }
 
-/** What the film list shows: every film with sessions, and the cinemas the cache covers. */
+/** What the film list shows: every film with sessions, the cinemas the cache covers, and rare seats. */
 export interface FilmCatalog {
   titles: CatalogTitle[];
   cinemas: CatalogCinema[];
+  rare: RareSession[];
 }
 
 /** GET /catalog for the film list. Falls back to sample films in dev mode when there is no cache. */
 export async function fetchFilmCatalog(): Promise<FilmCatalog> {
-  const sample: FilmCatalog = { titles: CATALOG_TITLES_FIXTURE, cinemas: CATALOG_CINEMAS_FIXTURE };
+  const sample: FilmCatalog = { titles: CATALOG_TITLES_FIXTURE, cinemas: CATALOG_CINEMAS_FIXTURE, rare: [] };
   try {
     const res = (await fetchCatalog()) as Partial<FilmCatalog>;
     if (isDev() && !res.titles?.length) return sample;
-    return { titles: res.titles ?? [], cinemas: res.cinemas ?? [] };
+    return { titles: res.titles ?? [], cinemas: res.cinemas ?? [], rare: res.rare ?? [] };
   } catch (err) {
     if (isDev()) {
       console.warn("[/catalog titles] live API unavailable, using contract fixture mock data", err);

@@ -48,6 +48,7 @@ import {
   leadDaysFrom,
   resolveSoldHeldThresholdPct,
 } from "./availability.js";
+import { fetchRareSessions, type RareSession } from "./rare.js";
 
 // --- Errors -----------------------------------------------------------------
 
@@ -288,6 +289,16 @@ function sydneyDate(instant: Date): string {
   }).formatToParts(instant);
   const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** "HH:MM" on a Sydney clock, 24 hours. */
+function sydneyTime(instant: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Australia/Sydney",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(instant);
 }
 
 // #60 rolling-horizon surface for /catalog. The ingester owns the canonical helpers; api only carries
@@ -839,6 +850,21 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     const where = chain !== undefined ? "WHERE chain = $1" : "";
     const params = chain !== undefined ? [chain] : [];
 
+    const now = new Date();
+    const sydneyToday = sydneyDate(now);
+    const staleMsByTier = resolveStaleMsByTier();
+    // Runs beside the queries below. The list must still load if it fails.
+    const rare = fetchRareSessions(db, {
+      chain,
+      today: sydneyToday,
+      time: sydneyTime(now),
+      isFresh: (date, fetchedAt) =>
+        now.getTime() - Date.parse(fetchedAt) < sessionStaleMs(date, sydneyToday, staleMsByTier),
+    }).catch((err: unknown): RareSession[] => {
+      req.log.error(err, "rare seats left out of /catalog");
+      return [];
+    });
+
     // Distinct by (chain, movie_id) / (chain, cinema_id) per contract — NOT by (id,name,chain), so a
     // name that drifts for the same id across cached rows still collapses to one entry.
     //
@@ -899,7 +925,6 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
 
     // #60: the rolling far edge the cache is attempting, and the furthest date actually cached LIVE
     // (disappeared_at IS NULL and not past) so the page can state coverage honestly.
-    const sydneyToday = sydneyDate(new Date());
     const maxWhere = [`disappeared_at IS NULL`, `date >= $${params.length + 1}`];
     if (chain !== undefined) maxWhere.push(`chain = $1`);
     const maxRes = await db.query<{ max: string | null }>(
@@ -977,6 +1002,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
       horizonDate: horizonDate(sydneyToday, resolveHorizonDays()),
       maxCachedDate: maxRes.rows[0]?.max ?? null,
       titles,
+      rare: await rare,
     };
   });
 

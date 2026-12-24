@@ -72,6 +72,22 @@ export interface CatalogTitle {
   posterUrl: string | null;
 }
 
+/** A session with a good pair free when few sessions like it have one: same film, cinema, format and week. */
+export interface RareSession {
+  chain: Chain;
+  movieKey: string;
+  cinemaId: string;
+  cinemaName: string; // "" while the cache has no name for it
+  sessionId: string;
+  date: string; // YYYY-MM-DD
+  startsAt: string; // local wall time with a false Z, as on Option
+  format: string;
+  pairScore: number;
+  /** Sessions like this one with a good pair, out of those that could be judged. Both include this one. */
+  withPair: number;
+  outOf: number;
+}
+
 /** A cinema the cache covers: it has cached sessions and is on an enabled watch. */
 export interface CatalogCinema {
   id: string;

@@ -125,8 +125,8 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null) {
   }, []);
   const clearNotices = useCallback(() => setNotices([]), []);
   const openFilm = useCallback(
-    (name: string) => {
-      const next: FilmLink = { ...EMPTY_LINK, party: link.party, minScore: link.minScore, film: name };
+    (name: string, at: Partial<FilmLink> = {}) => {
+      const next: FilmLink = { ...EMPTY_LINK, party: link.party, minScore: link.minScore, ...at, film: name };
       pushPage(formatLink(next));
       setLink(next);
       setNotices([]);
