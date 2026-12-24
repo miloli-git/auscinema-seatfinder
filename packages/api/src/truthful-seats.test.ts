@@ -129,7 +129,7 @@ const CHAINS: Record<Chain, ChainFixture> = {
   village: {
     movieId: "HO00016727",
     cinemaId: "027",
-    routes: { "algolia/sessions/hits": "sessions.json", "/seat": "seats.albury-400853.json" },
+    routes: { "algolia/sessions/hits": "sessions.json", "/seat": "seats.standard.json" },
     seatRoute: "/seat",
     times: ["15:30", "18:30", "21:15"],
   },
@@ -266,12 +266,12 @@ async function refreshTwice(chain: Chain, first: Record<string, string> = {}, se
 //   event   getseating.imax-frontsection: 152 Available, 27 Booked
 //   hoyts   seats.broadw-456373: 29 recliners + 1 wheelchair free, 2 sold
 //   reading seats.belmont-190163: 105 Empty, 4 Sold, 2 Broken
-//   village seats.albury-400853: 77 + 2 wheelchair free, 10 unavailable (2 carer seats left out)
+//   village seats.standard: 54 free, 3 sold, 6 held (6 carer and 6 wheelchair seats left out)
 const COUNTS: Record<Chain, { free: number; total: number; pct: number }> = {
   event: { free: 152, total: 179, pct: 15 },
   hoyts: { free: 30, total: 32, pct: 6 },
   reading: { free: 105, total: 111, pct: 5 },
-  village: { free: 79, total: 89, pct: 11 },
+  village: { free: 54, total: 63, pct: 14 },
 };
 
 /** A cached row whose seat map gave no usable capacity, whatever the listing feed claimed. */

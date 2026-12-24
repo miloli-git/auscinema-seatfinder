@@ -1,0 +1,74 @@
+[
+  {"areaCategoryCode": "0000000001", "description": "Standard", "rows": [
+    {"name": "A", "seats": [
+      {"seatId":"A1","row":"A","position":{"row":9,"column":11},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A2","row":"A","position":{"row":9,"column":10},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A3","row":"A","position":{"row":9,"column":9},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A4","row":"A","position":{"row":9,"column":8},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A5","row":"A","position":{"row":9,"column":7},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A6","row":"A","position":{"row":9,"column":6},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A7","row":"A","position":{"row":9,"column":5},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A8","row":"A","position":{"row":9,"column":4},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"A9","row":"A","position":{"row":9,"column":3},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"","row":"","position":{"row":9,"column":2},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":9,"column":1},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":9,"column":0},"status":-1,"available":false,"areaCategoryCode":""}
+    ]},
+    {"name": "D", "seats": [
+      {"seatId":"D1","row":"D","position":{"row":6,"column":11},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D2","row":"D","position":{"row":6,"column":10},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D3","row":"D","position":{"row":6,"column":9},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D4","row":"D","position":{"row":6,"column":8},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D5","row":"D","position":{"row":6,"column":7},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D6","row":"D","position":{"row":6,"column":6},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D7","row":"D","position":{"row":6,"column":5},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D8","row":"D","position":{"row":6,"column":4},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"D9","row":"D","position":{"row":6,"column":3},"status":0,"available":true,"seatType":"bean-bag","areaCategoryCode":"0000000001"},
+      {"seatId":"","row":"","position":{"row":6,"column":2},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":6,"column":1},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":6,"column":0},"status":-1,"available":false,"areaCategoryCode":""}
+    ]},
+    {"name": "", "seats": [
+      {"seatId":"","row":"","position":{"row":-1,"column":11},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":10},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":9},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":8},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":7},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":6},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":5},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":4},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":3},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":2},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":1},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":-1,"column":0},"status":-1,"available":false,"areaCategoryCode":""}
+    ]},
+    {"name": "E", "seats": [
+      {"seatId":"E1","row":"E","position":{"row":4,"column":11},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E2","row":"E","position":{"row":4,"column":10},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E3","row":"E","position":{"row":4,"column":9},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E4","row":"E","position":{"row":4,"column":8},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E5","row":"E","position":{"row":4,"column":7},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E6","row":"E","position":{"row":4,"column":6},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E7","row":"E","position":{"row":4,"column":5},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E8","row":"E","position":{"row":4,"column":4},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E9","row":"E","position":{"row":4,"column":3},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E10","row":"E","position":{"row":4,"column":2},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E11","row":"E","position":{"row":4,"column":1},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"},
+      {"seatId":"E12","row":"E","position":{"row":4,"column":0},"status":0,"available":true,"seatType":"standard","areaCategoryCode":"0000000001"}
+    ]},
+    {"name": "J", "seats": [
+      {"seatId":"J1","row":"J","position":{"row":0,"column":11},"status":7,"available":true,"seatType":"carer","areaCategoryCode":"0000000001"},
+      {"seatId":"J2","row":"J","position":{"row":0,"column":10},"status":7,"available":true,"seatType":"carer","areaCategoryCode":"0000000001"},
+      {"seatId":"J3","row":"J","position":{"row":0,"column":9},"status":3,"available":true,"seatType":"wheelchair","areaCategoryCode":"0000000001"},
+      {"seatId":"","row":"","position":{"row":0,"column":8},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"","row":"","position":{"row":0,"column":7},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"J6","row":"J","position":{"row":0,"column":6},"status":3,"available":true,"seatType":"wheelchair","areaCategoryCode":"0000000001"},
+      {"seatId":"J7","row":"J","position":{"row":0,"column":5},"status":7,"available":true,"seatType":"carer","areaCategoryCode":"0000000001"},
+      {"seatId":"J8","row":"J","position":{"row":0,"column":4},"status":7,"available":true,"seatType":"carer","areaCategoryCode":"0000000001"},
+      {"seatId":"","row":"","position":{"row":0,"column":3},"status":-1,"available":false,"areaCategoryCode":""},
+      {"seatId":"J10","row":"J","position":{"row":0,"column":2},"status":3,"available":true,"seatType":"wheelchair","areaCategoryCode":"0000000001"},
+      {"seatId":"J11","row":"J","position":{"row":0,"column":1},"status":7,"available":true,"seatType":"carer","areaCategoryCode":"0000000001"},
+      {"seatId":"J12","row":"J","position":{"row":0,"column":0},"status":7,"available":true,"seatType":"carer","areaCategoryCode":"0000000001"}
+    ]}
+  ]}
+]
