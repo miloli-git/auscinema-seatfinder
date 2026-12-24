@@ -1,27 +1,42 @@
-import { useMemo, useState } from "react";
-import { chainLabel } from "../format";
+import { useMemo, type ReactNode } from "react";
+import { chainLabel, DEFAULT_MIN_SCORE, relativeTimeAgo } from "../format";
+import { CinemaChoice, nameOf, refOf } from "./CinemaChoice";
+import { CinemaFilmList } from "./CinemaFilmList";
+import { cinemaFilms } from "./cinemaFilms";
+import { isCinema, type CinemaRef } from "./film";
 import { groupTitles, matchesSearch, type TitleGroup } from "./grouping";
 import { blockTextColor, blockTokenFor } from "./palette";
 import { displayMovieTitle } from "./present";
 import { RareSeats } from "./RareSeats";
 import { sortGroups, type SortMode } from "./sort";
-import type { CatalogCinema, CatalogTitle, RareSession } from "./types";
+import { Stepper } from "./Stepper";
+import type { CatalogCinema, CatalogTitle, CinemaOption, RareSession } from "./types";
+import type { CinemaOptionsState } from "./useCinemaOptions";
+import { useSydneyNow } from "./useFilm";
 
 interface Props {
   titles: CatalogTitle[];
   /** The cinemas the cache covers. */
   cinemas: CatalogCinema[];
   rare: RareSession[];
+  /** null is all cinemas. */
+  cinema: CinemaRef | null;
+  party: number;
+  minScore: number;
+  /** Every session at the chosen cinema. */
+  atCinema: CinemaOptionsState;
+  query: string;
+  sortMode: SortMode;
+  onCinemaChange: (cinema: CinemaRef | null) => void;
+  onPartyChange: (party: number) => void;
+  onMinScoreReset: () => void;
+  onQueryChange: (query: string) => void;
+  onSortChange: (mode: SortMode) => void;
+  onRetry: () => void;
   onSelect: (film: TitleGroup) => void;
+  onSelectSession: (film: TitleGroup, session: CinemaOption) => void;
   onSelectRare: (film: TitleGroup, session: RareSession) => void;
   onSearchLive: () => void;
-}
-
-/** "Event Cinemas: George Street, Parramatta. Hoyts: Broadway" */
-function coverageText(cinemas: readonly CatalogCinema[]): string {
-  const byChain = new Map<CatalogCinema["chain"], string[]>();
-  for (const c of cinemas) byChain.set(c.chain, [...(byChain.get(c.chain) ?? []), c.name?.trim() || "one unnamed cinema"]);
-  return [...byChain].map(([chain, names]) => `${chainLabel(chain)}: ${names.join(", ")}`).join(". ");
 }
 
 /** CSS modifier suffix for a block token, e.g. "--block-crimson" -> "crimson". */
@@ -55,14 +70,101 @@ function PosterArt({ url, alt }: { url: string | null; alt: string }) {
  * line. No poster in cache -> the colour block fills the whole card (placeholder spirit of the
  * brief's gradient/duotone note, without inventing fake artwork).
  */
-export function MovieList({ titles, cinemas, rare, onSelect, onSelectRare, onSearchLive }: Props) {
-  const [query, setQuery] = useState("");
-  const [sortMode, setSortMode] = useState<SortMode>("sessions");
+export function MovieList({
+  titles,
+  cinemas,
+  rare,
+  cinema,
+  party,
+  minScore,
+  atCinema,
+  query,
+  sortMode,
+  onCinemaChange,
+  onPartyChange,
+  onMinScoreReset,
+  onQueryChange,
+  onSortChange,
+  onRetry,
+  onSelect,
+  onSelectSession,
+  onSelectRare,
+  onSearchLive,
+}: Props) {
+  const now = useSydneyNow();
   const groups = useMemo(() => groupTitles(titles), [titles]);
   const visible = useMemo(
     () => sortGroups(groups.filter((g) => matchesSearch(g, query)), sortMode),
     [groups, query, sortMode],
   );
+  const options = atCinema.status === "ready" ? atCinema.options : atCinema.status === "loading" ? atCinema.last : null;
+  const there = useMemo(() => options && cinemaFilms(groups, options, now, sortMode), [groups, options, now, sortMode]);
+  const found = there?.films.filter((f) => matchesSearch(f.film, query)) ?? [];
+  const place = cinema && cinemas.find((c) => isCinema(cinema, refOf(c)));
+  const placeName = place ? nameOf(place) : "this cinema";
+  const together = party === 1 ? "for 1" : `for ${party} together`;
+
+  const seeAll = (
+    <button type="button" className="linkbtn" onClick={() => onCinemaChange(null)}>
+      See all cinemas
+    </button>
+  );
+  const sorting = (
+    <div className="movielist__sort" role="group" aria-label="Sort films">
+      {(
+        [
+          ["sessions", "Most sessions"],
+          ["az", "A–Z"],
+        ] as const
+      ).map(([mode, label]) => (
+        <button
+          key={mode}
+          type="button"
+          className={`movielist__sortbtn${sortMode === mode ? " is-active" : ""}`}
+          aria-pressed={sortMode === mode}
+          onClick={() => onSortChange(mode)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const cinemaPart = (): ReactNode => {
+    if (atCinema.status === "error") {
+      return (
+        <div className="banner banner--error" role="alert">
+          <strong>Couldn&rsquo;t load {placeName}.</strong> This says nothing about whether there are seats.{" "}
+          <button type="button" className="linkbtn" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      );
+    }
+    if (there === null) return null;
+    return (
+      <>
+        {there.films.length > 1 && sorting}
+        {there.films.length === 0 && !there.unlisted && (
+          <div className="empty">We know of no sessions still to come at {placeName}. {seeAll}</div>
+        )}
+        {there.films.length > 0 && found.length === 0 && (
+          <div className="empty">
+            No film at {placeName} matches &ldquo;{query}&rdquo;. {seeAll}
+          </div>
+        )}
+        {there.unlisted && <div className="banner banner--honest">Some films here are newer than this page. Reload it to see them.</div>}
+        {found.length > 0 && (
+          <CinemaFilmList
+            films={found}
+            alone={there.films.length === 1}
+            onSelect={onSelect}
+            onSelectSession={onSelectSession}
+          />
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="movielist">
@@ -71,50 +173,64 @@ export function MovieList({ titles, cinemas, rare, onSelect, onSelectRare, onSea
         <input
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search a film…"
           autoFocus
           aria-label="Search a film"
         />
       </label>
 
-      <p className="movielist__coverage">
-        {cinemas.length > 0 && <>Covers {coverageText(cinemas)}. </>}
-        <button type="button" className="linkbtn" onClick={onSearchLive}>
-          Search another cinema
-        </button>
-      </p>
-
-      {query.trim() === "" && <RareSeats sessions={rare} films={groups} cinemas={cinemas} onSelect={onSelectRare} />}
-
-      {titles.length > 0 && (
-        <div className="movielist__sort" role="group" aria-label="Sort films">
-          <button
-            type="button"
-            className={`movielist__sortbtn${sortMode === "sessions" ? " is-active" : ""}`}
-            aria-pressed={sortMode === "sessions"}
-            onClick={() => setSortMode("sessions")}
-          >
-            Most sessions
-          </button>
-          <button
-            type="button"
-            className={`movielist__sortbtn${sortMode === "az" ? " is-active" : ""}`}
-            aria-pressed={sortMode === "az"}
-            onClick={() => setSortMode("az")}
-          >
-            A–Z
-          </button>
+      <div className="movielist__where">
+        {cinemas.length > 0 && <CinemaChoice cinemas={cinemas} chosen={cinema} onChange={onCinemaChange} />}
+        <div className="movielist__party">
+          <Stepper label="Party" value={party} onChange={onPartyChange} ariaLabelPrefix="Party" />
+          <p className="movielist__coverage">
+            {cinemas.length > 0 && <span>Not listed? </span>}
+            <button type="button" className="linkbtn" onClick={onSearchLive}>
+              Search another cinema
+            </button>
+          </p>
         </div>
+      </div>
+
+      {cinema && (
+        <section className="movielist__at" aria-labelledby="at-cinema" aria-busy={atCinema.status === "loading"}>
+          <div>
+            <h2 id="at-cinema">On at {placeName}</h2>
+            <p role="status">
+              {atCinema.status === "loading"
+                ? `Checking seats ${together}…`
+                : atCinema.status === "ready" && `Good seats ${together} score ${minScore} or more.`}
+              {atCinema.status === "ready" && there?.oldestCheck && ` Oldest check: ${relativeTimeAgo(there.oldestCheck)}.`}
+            </p>
+            {minScore !== DEFAULT_MIN_SCORE && (
+              <button type="button" className="linkbtn" onClick={onMinScoreReset}>
+                Use the usual {DEFAULT_MIN_SCORE}
+              </button>
+            )}
+          </div>
+          {cinemaPart()}
+        </section>
       )}
+
+      {query.trim() === "" && (
+        <RareSeats
+          sessions={cinema ? rare.filter((s) => isCinema(cinema, s)) : rare}
+          films={groups}
+          cinemas={cinemas}
+          onSelect={onSelectRare}
+        />
+      )}
+
+      {!cinema && titles.length > 0 && sorting}
 
       {titles.length === 0 && <div className="empty">No films loaded yet. You can still search another cinema.</div>}
 
-      {titles.length > 0 && visible.length === 0 && (
+      {!cinema && titles.length > 0 && visible.length === 0 && (
         <div className="empty">No titles match &ldquo;{query}&rdquo;.</div>
       )}
 
-      {visible.length > 0 && (
+      {!cinema && visible.length > 0 && (
         <ul className="movielist__grid">
           {visible.map((group) => {
             const posterUrl = groupPosterUrl(group);
@@ -129,7 +245,12 @@ export function MovieList({ titles, cinemas, rare, onSelect, onSelectRare, onSea
 
             return (
               <li key={group.key} className="movielist__row">
-                <button type="button" className="postercard postercard--button" onClick={() => onSelect(group)}>
+                <button
+                  type="button"
+                  className="postercard postercard--button"
+                  data-place={`film:${group.key}`}
+                  onClick={() => onSelect(group)}
+                >
                   <PosterArt url={posterUrl} alt="" />
                   <span className={captionClass}>
                     <span className="postercard__title">

@@ -42,6 +42,11 @@ export interface Option {
   effectiveParty?: number;
 }
 
+/** An option from an answer for one cinema, which holds many films. */
+export interface CinemaOption extends Option {
+  movieKey: string;
+}
+
 /** Whole-response freshness object — byte-identical shape to /together's. Aggregate, page-level. */
 export interface ResponseFreshness {
   oldestFetchedAt: string;

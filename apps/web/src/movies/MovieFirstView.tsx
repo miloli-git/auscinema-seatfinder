@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_MIN_SCORE } from "../format";
 import { fetchFilmCatalog, type FilmCatalog } from "./api";
+import { refOf } from "./CinemaChoice";
 import { FilmScreen } from "./FilmScreen";
 import { groupTitles, type TitleGroup } from "./grouping";
-import { nameFilms, type FilmLink } from "./link";
+import { CINEMA_UNCOVERED, nameFilms, sameCinema, type FilmLink } from "./link";
 import { LinkNotice } from "./LinkNotice";
 import { MovieList } from "./MovieList";
 import { PAIR } from "./RareSeats";
-import type { RareSession } from "./types";
+import type { SortMode } from "./sort";
+import type { CinemaOption, RareSession } from "./types";
+import { useCinemaOptions } from "./useCinemaOptions";
 import { useLink } from "./useLink";
 
 type CatalogState =
@@ -24,7 +27,39 @@ interface Props {
 export function MovieFirstView({ onSearchLive }: Props) {
   const [state, setState] = useState<CatalogState>({ status: "loading" });
   const films = state.status === "ready" ? state.films : null;
-  const { link, notices, change, correct, clearNotices, openFilm, openList, setMapOpen } = useLink(films);
+  const { link, notices, change, correct, clearNotices, openFilm, openList, closeMap, settle, setMapOpen } = useLink(films);
+  const [query, setQuery] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("sessions");
+
+  const film = link.film === null ? undefined : films?.get(link.film);
+  const onList = films !== null && film === undefined;
+  const minScore = link.minScore ?? DEFAULT_MIN_SCORE;
+  const cinemas = state.status === "ready" ? state.catalog.cinemas : null;
+  const covered = useMemo(
+    () => link.cinema === null || !cinemas?.length || cinemas.some((c) => sameCinema(refOf(c), link.cinema)),
+    [cinemas, link.cinema],
+  );
+  const atCinema = useCinemaOptions(link.cinema, link.party, minScore, onList && covered);
+  // Before paint, so the list never shows a cinema it cannot speak for.
+  useLayoutEffect(() => {
+    if (onList && !covered) correct({ cinema: null }, [CINEMA_UNCOVERED]);
+  }, [onList, covered, correct]);
+
+  /** Where the list was left, so coming back from a film finds the same place. */
+  const left = useRef<{ top: number; place: string | undefined; cinema: FilmLink["cinema"] } | null>(null);
+  const cinemaNow = useRef(link.cinema);
+  useLayoutEffect(() => {
+    cinemaNow.current = link.cinema;
+  }, [link.cinema]);
+  useLayoutEffect(() => {
+    if (!onList || left.current === null) return;
+    const { top, place, cinema } = left.current;
+    left.current = null;
+    const same = sameCinema(cinema, cinemaNow.current);
+    document.documentElement.scrollTop = same ? top : 0;
+    const from = [...document.querySelectorAll<HTMLElement>("[data-place]")].find((el) => el.dataset.place === place);
+    if (same) from?.focus({ preventScroll: true });
+  }, [onList]);
 
   useEffect(() => {
     let live = true;
@@ -60,12 +95,14 @@ export function MovieFirstView({ onSearchLive }: Props) {
       </div>
     );
   }
-  const film = link.film === null ? undefined : state.films.get(link.film);
   if (!film) {
     const { titles, cinemas, rare } = state.catalog;
     const select = (chosen: TitleGroup, at?: Partial<FilmLink>): void => {
       const name = [...state.films].find(([, g]) => g.key === chosen.key)?.[0];
-      if (name !== undefined) openFilm(name, at);
+      if (name === undefined) return;
+      const top = document.documentElement.scrollTop;
+      left.current = { top, place: (document.activeElement as HTMLElement | null)?.dataset.place, cinema: link.cinema };
+      openFilm(name, at);
     };
     // The card promises a good pair, so the map opens for two at the usual minimum score.
     const selectRare = (chosen: TitleGroup, s: RareSession): void =>
@@ -73,8 +110,11 @@ export function MovieFirstView({ onSearchLive }: Props) {
         day: s.date,
         party: PAIR,
         minScore: null,
+        cinema: { chain: s.chain, cinemaId: s.cinemaId },
         session: { chain: s.chain, sessionId: s.sessionId },
       });
+    const selectSession = (chosen: TitleGroup, o: CinemaOption): void =>
+      select(chosen, { day: o.date, session: { chain: o.chain, sessionId: o.sessionId } });
     return (
       <>
         <LinkNotice notices={notices} />
@@ -82,9 +122,28 @@ export function MovieFirstView({ onSearchLive }: Props) {
           titles={titles}
           cinemas={cinemas}
           rare={rare}
-          onSelect={select}
+          cinema={link.cinema}
+          party={link.party}
+          minScore={minScore}
+          atCinema={atCinema.state}
+          query={query}
+          sortMode={sortMode}
+          onCinemaChange={(cinema) => {
+            clearNotices();
+            change({ cinema });
+          }}
+          onPartyChange={(party) => change({ party })}
+          onMinScoreReset={() => change({ minScore: null })}
+          onQueryChange={setQuery}
+          onSortChange={setSortMode}
+          onRetry={atCinema.retry}
+          onSelect={(chosen) => select(chosen)}
+          onSelectSession={selectSession}
           onSelectRare={selectRare}
-          onSearchLive={onSearchLive}
+          onSearchLive={() => {
+            settle();
+            onSearchLive();
+          }}
         />
       </>
     );
@@ -97,12 +156,13 @@ export function MovieFirstView({ onSearchLive }: Props) {
       catalogCinemas={state.catalog.cinemas}
       link={link}
       notices={notices}
-      minScore={link.minScore ?? DEFAULT_MIN_SCORE}
+      minScore={minScore}
       onChange={change}
       onMinScoreChange={(n) => change({ minScore: n === DEFAULT_MIN_SCORE ? null : n })}
       onCorrect={correct}
       onMoveOn={clearNotices}
       onMapOpen={setMapOpen}
+      onCloseMap={closeMap}
       onBack={openList}
     />
   );

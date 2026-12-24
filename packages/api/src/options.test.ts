@@ -17,12 +17,13 @@ let pool: ReturnType<typeof createPool> | undefined;
 type Pool = ReturnType<typeof createPool>;
 
 type OptionsResponse = {
-  movieKey: string;
+  movieKey: string | null;
   movieTitle: string;
   party: number;
   minScore: number;
   count: number;
   options: Array<{
+    movieKey: string;
     chain: string;
     cinemaId: string;
     cinemaName: string;
@@ -649,3 +650,49 @@ test(
     assert.equal(midcin!.name, "Hoyts Midtown");
   },
 );
+
+// --- #163: every film at one cinema -------------------------------------------------------------
+
+test("/options cinemaId without a chain -> 400, and with an unknown chain -> 400", async () => {
+  const server = buildServer({ rateLimit: false, logger: false });
+  for (const url of ["/options?cinemaId=96", "/options?cinemaId=96&chain=amc"]) {
+    assert.equal((await server.inject({ method: "GET", url })).statusCode, 400);
+  }
+  const known = await server.inject({ method: "GET", url: "/options?cinemaId=96&chain=event" });
+  assert.equal(known.statusCode, 503); // no pool, so the parameters were accepted
+});
+
+test("one cinema: every film there, no other cinema or chain, no past or delisted session", { skip: dbSkip }, async () => {
+  const at = { cinemaId: "96", cinemaName: "IMAX Sydney" };
+  await insertSession({ ...at, id: "dune", movieId: "1" });
+  await insertSession({ ...at, id: "other", movieId: "2" });
+  await insertSession({ ...at, id: "gone", movieId: "2", disappearedAt: "2099-07-01T00:00:00.000Z" });
+  await insertSession({ ...at, id: "past", movieId: "2", date: "2020-01-01", startTime: "2020-01-01T10:00:00.000Z" });
+  await insertSession({ ...at, id: "hoyts", chain: "hoyts", movieId: "1" });
+  await insertSession({ id: "elsewhere", movieId: "1", cinemaId: "15" });
+  const { status, body } = await getOptions("chain=event&cinemaId=96&party=2");
+  const res = body as OptionsResponse;
+  assert.equal(status, 200);
+  assert.equal(res.movieKey, null);
+  assert.deepEqual(res.options.map((o) => [o.movieKey, o.sessionId]).sort(), [["event:1", "dune"], ["event:2", "other"]]);
+
+  const one = (await getOptions("movieKey=event:1&cinemaId=96")).body as OptionsResponse;
+  assert.deepEqual(one.options.map((o) => o.sessionId), ["dune"]);
+});
+
+test("one cinema gives each session the same answer as its film does", { skip: dbSkip }, async () => {
+  const scores = [[90, 91, 92], [90, 60, 91, 92], [74, 73, 74], [95], [50, 60], []];
+  for (const [i, row] of scores.entries()) {
+    await insertSession({ id: `s${i}`, movieId: String(i % 2), cinemaId: "96", format: i % 2 ? "IMAX" : "" });
+    await insertSeats(`s${i}`, row.map((score, col) => ({ seatId: `${col}`, col, score })));
+  }
+  for (const party of [1, 2, 3]) {
+    const ask = async (query: string) => ((await getOptions(`${query}&party=${party}`)).body as OptionsResponse).options;
+    const byId = (a: { sessionId: string }, b: { sessionId: string }) => (a.sessionId < b.sessionId ? -1 : 1);
+    const cinema = (await ask("chain=event&cinemaId=96")).sort(byId);
+    const films = [...(await ask("movieKey=event:0")), ...(await ask("movieKey=event:1"))].sort(byId);
+    assert.equal(cinema.length, scores.length);
+    assert.deepEqual(cinema, films);
+    assert.equal(cinema[2]!.fitTier, party === 1 ? "together" : "split");
+  }
+});

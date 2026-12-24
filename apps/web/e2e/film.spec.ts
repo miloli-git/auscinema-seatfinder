@@ -246,7 +246,7 @@ test("desktop: the seat map opens beside the cinemas", async ({ page, baseURL })
 test("the film list names the cached cinemas and leads to a search that has Village", async ({ page, baseURL }) => {
   await installRoutes(page, baseURL!);
   await page.goto("/");
-  await expect(page.getByText(`Covers Event Cinemas: ${CINEMA.name}.`)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Cinema" }).getByRole("button", { name: `${CINEMA.name} Event Cinemas` })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(MOVIE.name) })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await page.getByRole("button", { name: "Search another cinema" }).click();

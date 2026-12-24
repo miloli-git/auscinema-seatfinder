@@ -68,8 +68,7 @@ async function fetchWhenUp(url, deadline) {
   }
 }
 
-async function checkRoute(route, deadline) {
-  const want = EXPECTED[route];
+async function checkRoute(route, deadline, want = EXPECTED[route]) {
   if (!want) return "declared in packages/api/src/index.ts but has no check in this script";
   let res;
   try {
@@ -99,6 +98,13 @@ for (const route of routes) report(route, await checkRoute(route, deadline));
 for (const route of Object.keys(EXPECTED)) {
   if (!routes.includes(route)) report(route, "checked here but no longer declared by the API");
 }
+
+const oneCinema = {
+  path: "?chain=event&cinemaId=ci-cinema",
+  status: 200,
+  check: (b) => b.count === 2 && b.movieKey === null && b.options.every((o) => o.movieKey === "event:ci-film"),
+};
+report("/options (one cinema)", await checkRoute("/options", deadline, oneCinema));
 
 // One real poster address per chain, as the adapters return them. Never fetched here.
 const POSTERS = {

@@ -1201,6 +1201,216 @@ input[type="checkbox"] {
   color: var(--on-dark);
 }
 
+/* Where and for how many, then what is on there. */
+.movielist__where {
+  display: grid;
+  gap: var(--sp-2);
+}
+.cinemachoice > button {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.cinemachoice small {
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+  font-weight: 400;
+}
+@media (min-width: 981px) {
+  .cinemachoice {
+    flex-wrap: wrap;
+  }
+}
+.movielist__party {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.movielist__party .stepper {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.movielist__party .stepper__control {
+  padding: 0;
+  gap: 0;
+}
+@media (min-width: 561px) {
+  .movielist__party {
+    justify-content: flex-start;
+    gap: var(--sp-5);
+  }
+}
+@media (max-width: 560px) {
+  .movielist__party .movielist__coverage span {
+    display: block;
+    margin-bottom: calc(-1 * var(--sp-3));
+  }
+}
+.movielist__at {
+  display: grid;
+  gap: var(--sp-3);
+}
+.movielist__at h2 {
+  margin: 0;
+  font-family: var(--geo);
+  font-size: var(--t-lg);
+  line-height: 1.25;
+}
+.movielist__at p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+}
+.movielist__at[aria-busy="true"] .cinemafilms {
+  opacity: 0.5;
+}
+.cinemafilms,
+.goodsessions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.cinemafilms {
+  gap: var(--sp-5);
+}
+@media (min-width: 981px) {
+  .cinemafilms:not(.cinemafilms--alone) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.cinemafilm {
+  position: relative;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  align-items: start;
+}
+.cinemafilm__body {
+  grid-column: 2;
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+}
+.cinemafilm__body > .goodsessions {
+  width: 100%;
+}
+.cinemafilm__art img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  display: block;
+  background: var(--cloud);
+}
+.cinemafilm__title {
+  margin: 0;
+  font-family: var(--geo);
+  font-size: var(--t-md);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.movielist__at .cinemafilm__seats {
+  color: var(--ink);
+  font-weight: 650;
+}
+.movielist__at .cinemafilm__seats[data-none] {
+  color: var(--ink-2);
+}
+/* The poster and the title open the film too. */
+.cinemafilm__all::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.goodsessions {
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: var(--sp-2);
+}
+.goodsess {
+  /* Above the film's own button, which covers the whole row. */
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: var(--tap);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  font: inherit;
+  font-size: var(--t-sm);
+  line-height: 1.3;
+  text-align: left;
+  color: var(--ink);
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.goodsess:hover {
+  border-color: var(--line-2);
+}
+.goodsess__when b {
+  font-family: var(--geo);
+  white-space: nowrap;
+}
+.goodsess__format {
+  grid-row: 2;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+.goodsess .score {
+  grid-area: 1 / 2 / span 2;
+  font-size: var(--t-md);
+}
+/* One film has the page: a large poster, with every session across the rest. */
+.cinemafilms--alone .cinemafilm {
+  grid-template-columns: clamp(96px, 26vw, 300px) minmax(0, 1fr);
+  column-gap: var(--sp-5);
+}
+.cinemafilms--alone .cinemafilm__title {
+  font-size: var(--t-lg);
+}
+@media (max-width: 560px) {
+  .cinemafilm,
+  .cinemafilms--alone .cinemafilm {
+    column-gap: var(--sp-3);
+  }
+  .cinemafilm__body {
+    display: contents;
+  }
+  .cinemafilm__art {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  .cinemafilm__title,
+  .cinemafilm__seats {
+    grid-column: 2;
+  }
+  .cinemafilm__body > .goodsessions,
+  .cinemafilm__all {
+    grid-column: 1 / -1;
+    margin-top: var(--sp-2);
+  }
+  .goodsessions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .goodsess {
+    padding: var(--sp-1) var(--sp-2);
+  }
+  /* The day over the time, or neither would fit beside the score. */
+  .goodsess__when b {
+    display: block;
+  }
+}
+
 /* Rare seats: one sideways row, short enough that the first posters stay on a phone's first screen. */
 .rareseats {
   display: grid;
@@ -1413,6 +1623,15 @@ input[type="checkbox"] {
   line-height: 1.25;
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+.movieforward__at {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--t-sm);
 }
 .movieforward__title:focus {
   outline: none;

@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MovieList } from "./MovieList";
-import type { CatalogCinema, CatalogTitle } from "./types";
+import { ListHarness } from "./MovieList.harness";
+import type { CatalogCinema, CatalogTitle, CinemaOption } from "./types";
 
 const TITLES: CatalogTitle[] = [
   {
@@ -15,9 +15,15 @@ const TITLES: CatalogTitle[] = [
   { movieKey: "hoyts:900", chain: "hoyts", title: "The Odyssey", sessionCount: 6, posterUrl: null },
 ];
 
+const CINEMAS: CatalogCinema[] = [
+  { id: "BROADW", chain: "hoyts", name: "Broadway" },
+  { id: "15", chain: "event", name: "George Street" },
+  { id: "96", chain: "event", name: "IMAX Sydney" },
+];
+
 function renderList(titles: CatalogTitle[]) {
   const onSelect = vi.fn();
-  render(<MovieList titles={titles} cinemas={[]} rare={[]} onSelect={onSelect} onSelectRare={vi.fn()} onSearchLive={vi.fn()} />);
+  render(<ListHarness titles={titles} onSelect={onSelect} />);
   return onSelect;
 }
 
@@ -29,24 +35,28 @@ describe("MovieList", () => {
     expect(document.querySelectorAll(".movielist__grid button")).toHaveLength(2);
   });
 
-  it("names the cinemas it was given, by chain, and links to the live search", () => {
-    const cinemas: CatalogCinema[] = [
-      { id: "15", chain: "event", name: "George Street" },
-      { id: "BROADW", chain: "hoyts", name: "Broadway" },
-      { id: "66", chain: "event", name: "Parramatta" },
-    ];
+  it("offers the cinemas it was given, the biggest screen first, and links to the live search", () => {
     const onSearchLive = vi.fn();
-    const { rerender } = render(
-      <MovieList titles={TITLES} cinemas={cinemas} rare={[]} onSelect={vi.fn()} onSelectRare={vi.fn()} onSearchLive={onSearchLive} />,
+    const onCinemaChange = vi.fn();
+    const list = (cinemas: CatalogCinema[]) => (
+      <ListHarness titles={TITLES} cinemas={cinemas} onCinemaChange={onCinemaChange} onSearchLive={onSearchLive} />
     );
-    expect(screen.getByText(/Covers Event Cinemas: George Street, Parramatta\. Hoyts: Broadway\./)).toBeInTheDocument();
+    const { rerender } = render(list(CINEMAS));
+    const choice = screen.getByRole("group", { name: "Cinema" });
+    expect(within(choice).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "All cinemas",
+      "IMAX SydneyEvent Cinemas",
+      "BroadwayHoyts",
+      "George StreetEvent Cinemas",
+    ]);
+    expect(within(choice).getByRole("button", { pressed: true })).toHaveTextContent("All cinemas");
+    fireEvent.click(within(choice).getByRole("button", { name: /IMAX Sydney/ }));
+    expect(onCinemaChange).toHaveBeenCalledWith({ chain: "event", cinemaId: "96" });
     fireEvent.click(screen.getByRole("button", { name: "Search another cinema" }));
     expect(onSearchLive).toHaveBeenCalled();
 
-    rerender(<MovieList titles={TITLES} cinemas={cinemas.slice(0, 1)} rare={[]} onSelect={vi.fn()} onSelectRare={vi.fn()} onSearchLive={onSearchLive} />);
-    expect(screen.queryByText(/Broadway/)).toBeNull();
-    rerender(<MovieList titles={TITLES} cinemas={[]} rare={[]} onSelect={vi.fn()} onSelectRare={vi.fn()} onSearchLive={onSearchLive} />);
-    expect(screen.queryByText(/Covers/)).toBeNull();
+    rerender(list([]));
+    expect(screen.queryByRole("group", { name: "Cinema" })).toBeNull();
     expect(screen.getByRole("button", { name: "Search another cinema" })).toBeInTheDocument();
   });
 
@@ -122,5 +132,121 @@ describe("MovieList", () => {
     expect(rowsInOrder()).toEqual(["Zeta", "Alpha"]); // default: most sessions first
     fireEvent.click(screen.getByRole("button", { name: "A–Z" }));
     expect(rowsInOrder()).toEqual(["Alpha", "Zeta"]);
+  });
+});
+
+describe("MovieList at one cinema", () => {
+  const session = (movieKey: string, day: number, over: Partial<CinemaOption> = {}): CinemaOption => ({
+    movieKey,
+    chain: "event",
+    cinemaId: "96",
+    cinemaName: "IMAX Sydney",
+    sessionId: `${movieKey}-${day}`,
+    startsAt: `2099-01-0${day}T07:30:00.000Z`,
+    date: `2099-01-0${day}`,
+    format: "IMAX",
+    isLargeFormat: true,
+    formatRank: 2,
+    bestBlockScore: 84,
+    bestBlockSize: 2,
+    fitTier: "together",
+    togetherCount: 2,
+    geometryConfidence: "exact",
+    freshness: { asOf: new Date().toISOString(), state: "fresh" },
+    bookingUrl: "",
+    ...over,
+  });
+  const NONE = { fitTier: "nearby", togetherCount: 1, bestBlockScore: 99 } as const;
+  const old = { asOf: new Date(Date.now() - 30 * 3_600_000).toISOString(), state: "stale" } as const;
+  const films: CatalogTitle[] = ["Alpha", "Beta", "Gamma"].map((title) => ({
+    movieKey: `event:${title}`,
+    chain: "event",
+    title,
+    sessionCount: 1,
+    posterUrl: null,
+  }));
+  const at = (options: CinemaOption[], over = {}) =>
+    render(
+      <ListHarness
+        titles={films}
+        cinemas={CINEMAS}
+        cinema={{ chain: "event", cinemaId: "96" }}
+        party={2}
+        atCinema={{ status: "ready", options }}
+        {...over}
+      />,
+    );
+  const titles = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+
+  it("puts films with good seats first, and their next five good sessions soonest first", () => {
+    const onSelectSession = vi.fn();
+    at(
+      [
+        ...[1, 2, 3].map((d) => session("event:Alpha", d, NONE)),
+        ...[7, 6, 5, 4, 3, 2].map((d) => session("event:Beta", d)),
+        session("event:Beta", 1, NONE),
+      ],
+      { onSelectSession },
+    );
+    expect(titles()).toEqual(["Beta", "Alpha"]);
+    const next = within(screen.getByRole("list", { name: "Next sessions with good seats" })).getAllByRole("button");
+    expect(next.map((b) => b.getAttribute("aria-label")!.split(",")[0])).toEqual([
+      "Fri 2 Jan",
+      "Sat 3 Jan",
+      "Sun 4 Jan",
+      "Mon 5 Jan",
+      "Tue 6 Jan",
+    ]);
+    expect(next[0]).toHaveAccessibleName("Fri 2 Jan, 7:30 AM, IMAX, score 84");
+    expect(screen.getByText("Good seats in 6 of 7 sessions")).toBeInTheDocument();
+    fireEvent.click(next[0]!);
+    expect(onSelectSession.mock.calls[0]![1].sessionId).toBe("event:Beta-2");
+  });
+
+  it("says plainly when no good seats are left, and still opens the film", () => {
+    const onSelect = vi.fn();
+    at([session("event:Alpha", 1, NONE), session("event:Alpha", 4, NONE)], { onSelect });
+    expect(screen.getByText("No good seats left")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See all 2 sessions to Sun 4 Jan: Alpha" }));
+    expect(onSelect.mock.calls[0]![0].displayTitle).toBe("Alpha");
+  });
+
+  it("does not say none are left, or that some are, on an old check alone", () => {
+    at([
+      session("event:Alpha", 1, { ...NONE, freshness: old }),
+      session("event:Alpha", 2, NONE),
+      session("event:Beta", 1, { freshness: old }),
+    ]);
+    expect(screen.getByText("No good seats when last checked, 30h ago")).toBeInTheDocument();
+    expect(screen.getByText(/^Good seats in 1 of 1 session when last checked, 30h ago\. They may have gone/)).toBeInTheDocument();
+    expect(screen.queryByText("No good seats left")).toBeNull();
+    expect(screen.getByRole("button", { name: /checked 30h ago$/ })).toBeInTheDocument();
+  });
+
+  it("leaves out started sessions, and gives a film that is alone more room", () => {
+    at([
+      session("event:Alpha", 1, { sessionId: "started", date: "2020-01-01", startsAt: "2020-01-01T07:30:00.000Z" }),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((d) => session("event:Alpha", d)),
+    ]);
+    expect(screen.getByText("Good seats in 8 of 8 sessions")).toBeInTheDocument();
+    expect(document.querySelectorAll(".goodsess")).toHaveLength(8);
+    expect(screen.queryByRole("group", { name: "Sort films" })).toBeNull();
+  });
+
+  it("does not call a cinema empty when it failed to load, or when its films are newer than the page", () => {
+    const { unmount } = at([], { atCinema: { status: "error" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load IMAX Sydney. This says nothing about whether there are seats.");
+    unmount();
+    at([session("event:New", 1)]);
+    expect(screen.getByText(/newer than this page/)).toBeInTheDocument();
+    expect(screen.queryByText(/know of no sessions/)).toBeNull();
+  });
+
+  it("says when a search matches nothing there, with a way to every cinema", () => {
+    const onCinemaChange = vi.fn();
+    at([session("event:Alpha", 1)], { query: "gamma", onCinemaChange });
+    expect(screen.getByText(/No film at IMAX Sydney matches/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See all cinemas" }));
+    expect(onCinemaChange).toHaveBeenCalledWith(null);
   });
 });

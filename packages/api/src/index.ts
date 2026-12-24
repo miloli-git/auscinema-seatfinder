@@ -1006,14 +1006,17 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     };
   });
 
-  // GET /options — cache-only ranked (cinema, session) candidates for one movieKey (#47a contract).
+  // GET /options — cache-only ranked (cinema, session) candidates for one movieKey (#47a contract), or
+  // for every film at one cinema when `chain` and `cinemaId` come without a movieKey.
   // Same requirePool() cache-only pattern as /together; no live adapter calls, ever.
   app.get("/options", async (req: FastifyRequest) => {
     const q = req.query as Query;
-    const movieKeyRaw = reqStr(q, "movieKey"); // 400 before any DB touch when missing
-    const { chain, movieId } = parseMovieKey(movieKeyRaw); // 400 on malformed/unknown-chain movieKey
-
+    const cinemaId = optStr(q, "cinemaId");
     const chainParam = optStr(q, "chain");
+    const movieKeyRaw = cinemaId === undefined ? reqStr(q, "movieKey") : optStr(q, "movieKey");
+    // 400 on malformed/unknown-chain movieKey, before any DB touch
+    const { chain, movieId } =
+      movieKeyRaw === undefined ? { chain: reqStr(q, "chain"), movieId: null } : parseMovieKey(movieKeyRaw);
     if (chainParam !== undefined && chainParam !== chain) {
       throw new HttpError(400, "chain query param does not match movieKey's chain");
     }
@@ -1049,8 +1052,9 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
               format, screen, seats_available, booking_url, seat_allocation,
               to_char(fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS fetched_at
          FROM sessions
-        WHERE chain = $1 AND movie_id = $2 AND disappeared_at IS NULL AND date >= $3`,
-      [chain, movieId, today],
+        WHERE chain = $1 AND ($2::text IS NULL OR movie_id = $2) AND ($4::text IS NULL OR cinema_id = $4)
+          AND disappeared_at IS NULL AND date >= $3`,
+      [chain, movieId, today, cinemaId ?? null],
     );
     const sessions = sessionsRes.rows;
 
@@ -1080,17 +1084,20 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
       [chain, movieId],
     );
     const movieTitle = titleRes.rows[0]?.name ?? "";
+    const movieKey = movieKeyRaw ?? null;
 
     if (sessions.length === 0) {
-      return { movieKey: movieKeyRaw, movieTitle, party, minScore, count: 0, options: [], freshness };
+      return { movieKey, movieTitle, party, minScore, count: 0, options: [], freshness };
     }
 
     const ids = sessions.map((s) => s.id);
-    const seatsRes = await db.query<SeatRow>(
-      `SELECT session_id, seat_id, row_label, row, col, score
+    // A seat under the minimum breaks a run just as a missing one does, so it can stay in the database.
+    // One cinema has hundreds of sessions.
+    const seatsRes = await db.query<Pick<SeatRow, "session_id" | "row" | "col" | "score">>(
+      `SELECT session_id, row, col, score
          FROM session_seats
-        WHERE session_id = ANY($1::text[])`,
-      [ids],
+        WHERE session_id = ANY($1::text[]) AND score >= $2`,
+      [ids, minScore],
     );
     const seatsBySession = new Map<string, BlockSeat[]>();
     for (const s of seatsRes.rows) {
@@ -1099,11 +1106,12 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
         arr = [];
         seatsBySession.set(s.session_id, arr);
       }
-      arr.push({ id: s.seat_id, rowLabel: s.row_label ?? "", row: s.row, col: s.col, score: s.score });
+      arr.push({ id: "", rowLabel: "", row: s.row, col: s.col, score: s.score });
     }
 
     const staleMsByTier = resolveStaleMsByTier();
     interface Option {
+      movieKey: string;
       chain: string;
       cinemaId: string;
       cinemaName: string;
@@ -1132,6 +1140,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
       const age = now.getTime() - Date.parse(row.fetched_at);
       const state: "fresh" | "stale" = age < sessionStaleMs(row.date, today, staleMsByTier) ? "fresh" : "stale";
       return {
+        movieKey: `${row.chain}:${row.movie_id}`,
         chain: row.chain,
         cinemaId: row.cinema_id,
         cinemaName: row.cinema_name ?? "",
@@ -1164,7 +1173,7 @@ export function buildServer(opts: BuildServerOptions = {}): FastifyInstance {
     });
 
     return {
-      movieKey: movieKeyRaw,
+      movieKey,
       movieTitle,
       party,
       minScore,

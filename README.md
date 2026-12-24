@@ -15,6 +15,7 @@ Event, Hoyts, Reading and Village in Australia, then sends you to the cinema's o
   is available only through "Search another cinema", which asks a cinema directly.
 - Every free seat gets a score from 0 to 100, based on how central it is and how far back.
   [How scoring works](docs/scoring.md).
+- Pick a cinema to see what is on there, and each film's next sessions with good seats for your party.
 - Pick a film and a day. Each cinema shows its best time for your party first. Sort by best seats, best
   screen, soonest, or most of your group together, and give each day its own headcount if you need to.
 - "Copy link" gives you an address that opens the same film, day, party, sort and seat map for anyone.

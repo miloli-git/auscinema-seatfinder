@@ -31,6 +31,7 @@ import { dayNotice, displayMovieTitle, hasGoodSeats } from "./present";
 import { SeatSheet } from "./SeatSheet";
 import type { CatalogCinema, Option } from "./types";
 import { useFilm } from "./useFilm";
+import type { MapPlace } from "./useLink";
 import { useOtherListing } from "./useOtherListing";
 import { useSeatMap } from "./useSeatMap";
 
@@ -54,7 +55,9 @@ interface Props {
   onCorrect: (patch: Partial<FilmLink>, why: readonly string[]) => void;
   /** The reader has chosen a cinema, a day or a time, so the notices are done with. */
   onMoveOn: () => void;
-  onMapOpen: (open: boolean) => void;
+  onMapOpen: (place: MapPlace | null) => void;
+  /** Steps back to the page the map was opened from: this one, or the film list. */
+  onCloseMap: () => void;
   onBack: () => void;
 }
 
@@ -94,6 +97,7 @@ export function FilmScreen({
   onCorrect,
   onMoveOn,
   onMapOpen,
+  onCloseMap,
   onBack,
 }: Props) {
   const { party, groupMode, dayCounts, sort: lens, session, cinema } = link;
@@ -155,11 +159,11 @@ export function FilmScreen({
   const dayOptions = useMemo(() => film?.options.filter((o) => o.date === day) ?? [], [film, day]);
   const rows = useMemo(() => cinemaRows(dayOptions, lens), [dayOptions, lens]);
 
-  const mapOpen = selected !== null;
+  const mapPlace = selected === null ? null : sideBySide ? "panel" : "sheet";
   useLayoutEffect(() => {
-    onMapOpen(mapOpen);
-    return () => onMapOpen(false);
-  }, [mapOpen, onMapOpen]);
+    onMapOpen(mapPlace);
+    return () => onMapOpen(null);
+  }, [mapPlace, onMapOpen]);
 
   // While a chain is missing, neither the session nor the day is known to be gone.
   const missingSession = whole !== null && !selected ? session : null;
@@ -226,7 +230,6 @@ export function FilmScreen({
     // The panel comes after every other time in tab order. A mouse user is still comparing times.
     if (sideBySide && fromKeyboard) document.getElementById(SEAT_PANEL_TITLE_ID)?.focus({ preventScroll: true });
   };
-  const closePanel = (): void => onChange({ session: null });
   // However the map was closed, going back included, focus returns to its time.
   const lastOpenId = useRef<string | null>(null);
   useEffect(() => {
@@ -271,9 +274,21 @@ export function FilmScreen({
         <button type="button" className="btn btn--ghost" onClick={onBack}>
           ← Films
         </button>
-        <h2 className="movieforward__title" tabIndex={-1} ref={headingRef}>
-          {displayMovieTitle(group.displayTitle, group.entries[0]!.chain)}
-        </h2>
+        <div>
+          <h2 className="movieforward__title" tabIndex={-1} ref={headingRef}>
+            {displayMovieTitle(group.displayTitle, group.entries[0]!.chain)}
+          </h2>
+          {chosen && (
+            <p className="movieforward__at">
+              <span>
+                At <b>{chosen.name}</b>
+              </span>
+              <button type="button" className="linkbtn" onClick={() => pickCinema(null)}>
+                See all cinemas
+              </button>
+            </p>
+          )}
+        </div>
       </div>
 
       <LinkNotice notices={allNotices} />
@@ -366,13 +381,13 @@ export function FilmScreen({
         {sideBySide && (
           <div className="filmstage__panel">
             {selected
-              ? seatPanel(selected, closePanel, false)
+              ? seatPanel(selected, onCloseMap, false)
               : rows.length > 0 && <div className="empty">Pick a time to see its seats.</div>}
           </div>
         )}
       </div>
       {!sideBySide && selected && (
-        <SeatSheet onClose={closePanel}>{(close) => seatPanel(selected, close, true)}</SeatSheet>
+        <SeatSheet onClose={onCloseMap}>{(close) => seatPanel(selected, close, true)}</SeatSheet>
       )}
     </div>
   );

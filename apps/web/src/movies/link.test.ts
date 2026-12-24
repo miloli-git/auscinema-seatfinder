@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Chain } from "../types";
 import { groupTitles } from "./grouping";
-import { EMPTY_LINK, findFilm, formatLink, nameFilms, otherListings, parseLink, type FilmLink } from "./link";
+import { carryChoices, EMPTY_LINK, findFilm, formatLink, nameFilms, otherListings, parseLink, type FilmLink } from "./link";
 import type { CatalogTitle } from "./types";
 
 const TODAY = "2026-12-24";
@@ -12,7 +12,10 @@ describe("the address of a view", () => {
   it("leaves every default out", () => {
     expect(formatLink(link({}))).toBe("?film=dune");
     expect(formatLink(link({ groupMode: true, sort: "together" }))).toBe("?film=dune&group=on");
-    expect(formatLink({ ...EMPTY_LINK, party: 4 })).toBe("");
+    expect(formatLink(EMPTY_LINK)).toBe("");
+    const list = { ...EMPTY_LINK, party: 4, cinema: { chain: "event", cinemaId: "96" } as const };
+    expect(formatLink(list)).toBe("?cinema=event:96&party=4");
+    expect(parseLink("?cinema=event:96&party=4", "2026-01-01").link).toEqual(list);
   });
 
   it("says the same thing after a round trip", () => {
@@ -121,5 +124,26 @@ describe("the name of a film", () => {
   it("falls back to the main listing, and to nothing for a film that is not there", () => {
     expect(findFilm(films, "disneys-hexed-part-two.event.2")).toEqual({ name: "disneys-hexed-part-two", exact: false });
     for (const wanted of ["dune", "", "..", "event:1", "x".repeat(5000)]) expect(findFilm(films, wanted)).toBeNull();
+  });
+});
+
+describe("carryChoices", () => {
+  const imax = { chain: "event", cinemaId: "96" } as const;
+  const had = { cinema: null, party: 4, minScore: null };
+
+  it("takes the reader's choices back to the last page", () => {
+    const now = { cinema: imax, party: 3, minScore: 80 };
+    expect(carryChoices(now, {}, had)).toEqual(now);
+    expect(carryChoices(now, { cinema: null, party: 2, minScore: null }, had)).toEqual(now);
+  });
+
+  it("does not take back what a rare card chose", () => {
+    const card = { cinema: imax, party: 2, minScore: null };
+    expect(carryChoices(card, card, { ...had, minScore: 60 })).toEqual({ ...had, minScore: 60 });
+    expect(carryChoices({ ...card, party: 3 }, card, had)).toEqual({ ...had, party: 3 });
+  });
+
+  it("keeps a cinema that only a correction dropped", () => {
+    expect(carryChoices({ ...had, cinema: null }, { cinema: null }, { ...had, cinema: imax }).cinema).toEqual(imax);
   });
 });

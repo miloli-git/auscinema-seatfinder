@@ -1,6 +1,7 @@
 # Links to a view
 
 The address of a page is enough to open the same view again: the film, cinema, day, party, sort and seat map.
+The film list has an address too: `/?cinema=event:96&party=2` shows what is on at one cinema, for two.
 "Copy link" on the film screen and on the seat map copies it. Anything that can write a link, such as a
 chat command or a QR code, can build one from this page.
 
@@ -12,7 +13,8 @@ The code is in [`apps/web/src/movies/link.ts`](../apps/web/src/movies/link.ts).
 
 ## Parameters
 
-Everything but `film` is optional. The site leaves a value out when it is the default.
+Everything is optional. The site leaves a value out when it is the default. `cinema`, `party` and `min` are
+shared by every page, the film list included. The others need a `film`.
 
 | Name | Value | When left out |
 |---|---|---|
@@ -43,6 +45,7 @@ The page opens the nearest view it can and says what changed. It never repeats t
 | A film that is not on the list | The film list |
 | A listing that is gone, such as `dune.hoyts` | The film's main listing |
 | A cinema with no sessions for the film | All cinemas |
+| A cinema that the film list does not cover, with no film | The film list, with all cinemas |
 | A cinema whose chain did not load | An error for that cinema, which stays chosen. No other cinema stands in for it |
 | A session at another cinema than `cinema` | That session, with all cinemas |
 | A day that has passed, or has no sessions | The first day with good seats |
@@ -58,5 +61,10 @@ Unknown parameters are ignored and removed. If the film list cannot load, the ad
 
 - Opening a film, a seat map or the search adds a step to the history. Going back closes the seat map,
   then the film. This also holds for a seat map opened by a link.
+- A session opened from the film list on a phone covers the whole page, so closing it returns to the list,
+  at the same place. From 980px the film stays on screen beside it, and is a step of its own.
+- The cinema, party and minimum score on screen go along to the page you go back or forward to. The
+  exception is a rare seats card, which sets its own cinema and a party of two: going back to the list
+  brings back what the list had, unless you changed them on the way.
 - Settings, another day and another time rewrite the current step, so going back never replays them, and
   closing the seat map keeps them. Closing it also stays on the day of its session.

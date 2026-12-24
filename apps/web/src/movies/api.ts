@@ -5,7 +5,8 @@
 // production this fallback never fires — a real failure surfaces as a real error to the caller.
 
 import { API_BASE, fetchCatalog } from "../api";
-import type { AvailabilityResponse, CatalogCinema, CatalogTitle, OptionsResponse, RareSession } from "./types";
+import type { Chain } from "../types";
+import type { AvailabilityResponse, CatalogCinema, CatalogTitle, CinemaOption, OptionsResponse, RareSession } from "./types";
 import {
   AVAILABILITY_FIXTURE,
   AVAILABILITY_FIXTURES_BY_CHAIN,
@@ -73,6 +74,37 @@ export async function fetchOptions(q: OptionsQuery): Promise<OptionsResponse> {
       return fixtureFor(q.movieKey);
     }
     throw err;
+  }
+}
+
+export interface CinemaOptionsQuery {
+  chain: Chain;
+  cinemaId: string;
+  party: number;
+  minScore: number;
+}
+
+/** GET /options for every film at one cinema, from the cache. Sample sessions in dev mode when it fails. */
+export async function fetchCinemaOptions(q: CinemaOptionsQuery): Promise<{ options: CinemaOption[] }> {
+  const qs = new URLSearchParams({
+    chain: q.chain,
+    cinemaId: q.cinemaId,
+    party: String(q.party),
+    minScore: String(q.minScore),
+  });
+  try {
+    return await getJson<{ options: CinemaOption[] }>("/options", qs);
+  } catch (err) {
+    if (!isDev()) throw err;
+    console.warn("[/options] live API unavailable, using contract fixture mock data", err);
+    const films = CATALOG_TITLES_FIXTURE.filter((t) => t.chain === q.chain);
+    return {
+      options: films.flatMap(({ movieKey }) =>
+        fixtureFor(movieKey)
+          .options.filter((o) => o.cinemaId === q.cinemaId)
+          .map((o) => ({ ...o, movieKey, sessionId: `${movieKey}-${o.sessionId}` })),
+      ),
+    };
   }
 }
 
