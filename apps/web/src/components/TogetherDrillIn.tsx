@@ -79,9 +79,9 @@ export function TogetherDrillIn({
   return (
     <div className="drillin" role="dialog" aria-label={`Sessions at ${cinemaName} on ${date}`}>
       <div className="drillin__head">
-        <h3 className="drillin__title">
+        <h2 className="drillin__title">
           {cinemaName} <small>{date}</small>
-        </h3>
+        </h2>
         {onClose && (
           <button type="button" className="btn btn--ghost" onClick={onClose}>
             Close

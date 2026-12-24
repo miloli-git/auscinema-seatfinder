@@ -1,7 +1,5 @@
-// SOH poster-card caption palette (design/iterations/extractions/soh-DESIGN.md's "Cards and
-// surfaces" + "Application guide"): each card gets ONE saturated block colour, cycled across the
-// grid. Text is white on every block except mustard, which needs dark ink (explicit design brief
-// exception).
+// Poster captions: one colour per film. Text is white on all of them except mustard, which needs
+// black. See design/DESIGN.md.
 
 /** The 8 SOH `block-*` CSS custom properties, in the design brief's listed order. */
 export const BLOCK_PALETTE = [

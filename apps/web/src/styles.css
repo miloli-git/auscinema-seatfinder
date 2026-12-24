@@ -1,20 +1,46 @@
-/* AusCinema Seat Finder - styles v2 (Direction G: Glossier x Sydney Opera House hybrid, #47c).
- * Base/frame = Glossier: white page, near-everything ink, one blush accent panel, radius mostly
- * quiet. Impact/type = SOH: heavy geometric display face for headlines/scores, one saturated berry
- * accent, amber hover accent. The seat-map auditorium keeps its own dark cinematic "pit" — the
- * product thesis (heat-mapped seats) reads best against black, everything else is light-dominant.
- * Visual-only reskin (#47c): every selector below existed in v1; values changed, no renames. */
+/* Seat Finder styles. The look and its rules are in design/DESIGN.md. */
+
+@font-face {
+  font-family: "Jost";
+  src: url("./fonts/jost.woff2") format("woff2");
+  font-weight: 600 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("./fonts/hanken-grotesk.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+/* System fonts resized to the web fonts' measurements, so nothing moves when those arrive. */
+@font-face {
+  font-family: "Jost Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 600 800;
+  size-adjust: 98.8%;
+  ascent-override: 108.3%;
+  descent-override: 37.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular");
+  size-adjust: 99.5%;
+  ascent-override: 100.6%;
+  descent-override: 30.5%;
+  line-gap-override: 0%;
+}
 
 :root {
-  /* Frame (Glossier) */
+  /* Frame */
   --paper: #ffffff;
   --cloud: #f7f7f7;
   --blush: #f6e3e6;
   --blush-2: #eccdd3;
-  --line: #e8e8e8;
-  --line-2: #d6d0d1;
+  --line: rgb(0 0 0 / 0.1);
+  --line-2: rgb(0 0 0 / 0.18);
 
-  /* Text (Glossier ink scale) */
+  /* Text */
   --ink: #000000;
   --ink-2: #333333;
   --ink-3: #666666;
@@ -28,12 +54,10 @@
   --panel: #ffffff;
   --panel-2: #f7f7f7;
 
-  /* Brand + accents (SOH impact accent pair) */
+  /* Berry marks the selected item and nothing else. */
   --berry: #a8133a;
-  --berry-deep: #7f0e2c;
-  --accent: #ffaa18; /* amber — hover borders, secondary highlight, premium tags */
-  --accent-ink: #160f00;
-  --info: #a8133a; /* kept for existing consumers; now = berry (focus, selection, brand) */
+  --accent: #ffaa18; /* amber: primary button hover, premium tags, the together block */
+  --on-dark: #ffffff;
 
   /* Cinematic auditorium inset — the ONE deliberately dark region (seat-map hero only) */
   --pit: #14171a;
@@ -64,46 +88,43 @@
    * can never be confused — see .seat[data-q="sold"]. */
   --q-sold-hatch: #363d43;
 
-  /* Same 5-step signal, restyled as a Glossier "cosmetics swatch" ramp (cream -> blush -> coral ->
-   * rose -> berry) for compact score chips that live on the LIGHT page (rail scorepill, Together
-   * matrix) rather than inside the dark pit — the green cinematic ramp reads as mud on white. */
+  /* The same five steps for score chips on the white page. The top step is maroon, not berry, so a
+   * high score never looks selected. */
   --sw-weak-bg: var(--cloud);
   --sw-weak-fg: var(--ink-3);
   --sw-ok-bg: #f6e3e6;
   --sw-ok-fg: var(--ink-2);
   --sw-good-bg: #f2a0a0;
   --sw-good-fg: #3a0d10;
-  --sw-great-bg: #c23f3f; /* darkened from the Glossier "warm rose" extraction value for AA white-text contrast */
+  --sw-great-bg: #c23f3f;
   --sw-great-fg: #ffffff;
-  --sw-elite-bg: var(--berry);
+  --sw-elite-bg: #7c1d1d;
   --sw-elite-fg: #ffffff;
 
-  /* SOH poster-card caption palette (movielist-posters-sort) — one saturated block colour per
-   * card, cycled deterministically (see movies/palette.ts). White text on all except mustard
-   * (ink text — design/iterations/extractions/soh-DESIGN.md's explicit exception). */
+  /* Poster captions: one colour per film (movies/palette.ts). White text on all but mustard. */
   --block-crimson: #c82d2d;
   --block-navy: #1a3059;
   --block-purple: #3d1d53;
   --block-teal: #1f6f78;
   --block-orange: #b4471c;
-  --block-pink: #dc6281;
+  --block-pink: #c2416a;
   --block-magenta: #852146;
   --block-mustard: #c9971a;
 
   /* Chain brand reds (#99) — each chain's primary, lifted from its own site CSS, applied to the
    * seat-map hero band + Book CTA (the frame is chain-branded; the quality ramp is universal).
    * Reading's site is Cloudflare-gated to non-browser fetches; #e03131 approximates its logo red
-   * until verified the same way. All four pass ≥4.4:1 with white text. */
+   * until verified the same way. Village is a shade under its #eb1a22 so small white text reaches 4.5:1. */
   --chain-event: #d61023;
   --chain-hoyts: #cd242c;
   --chain-reading: #e03131;
-  --chain-village: #eb1a22;
+  --chain-village: #e5181f;
 
   /* Status */
   --error: #c0392b;
   --error-bg: rgba(192, 57, 43, 0.08);
 
-  /* Type — humanist (Glossier) body/UI, heavy geometric (SOH) for display/headlines/numerals */
+  /* Type: Hanken Grotesk for reading, Jost for headings, times and scores */
   --t-xs: 12px;
   --t-sm: 14px;
   --t-base: 16px;
@@ -111,13 +132,12 @@
   --t-lg: 25px;
   --t-xl: 32px;
   --t-2xl: 40px;
-  --sans: "Gill Sans", "Gill Sans MT", Calibri, ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
-  --geo: "Century Gothic", Futura, "Helvetica Neue", Arial, sans-serif;
+  --sans: "Hanken Grotesk", "Hanken Grotesk Fallback", system-ui, sans-serif;
+  --geo: "Jost", "Jost Fallback", system-ui, sans-serif;
   --font: var(--sans);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 
-  /* Space, radius, motion — slightly squarer than v1 (Glossier radius-0 / SOH 4px), pills kept only
-   * where the mock uses a true pill (mode toggle, search crumb, tag chips). */
+  /* Space, radius, motion */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -132,6 +152,12 @@
   --shadow: 0 10px 28px rgba(20, 12, 14, 0.08);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --tap: 44px;
+}
+@media (max-width: 560px) {
+  :root {
+    --t-sm: 15px;
+    --t-base: 17px;
+  }
 }
 
 * {
@@ -149,11 +175,18 @@ body {
   color: var(--text);
   font: var(--t-base) / 1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 :focus-visible {
-  outline: 2px solid var(--berry);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 4px;
+  /* The white gap keeps the ring visible on the chain-red header. */
+  box-shadow: 0 0 0 2px var(--paper);
 }
 
 .app {
@@ -188,19 +221,19 @@ body {
 }
 .brand__mark {
   font-size: 26px;
-  color: var(--berry);
+  color: var(--ink);
   line-height: 1;
 }
 .brand__name {
-  font-family: var(--sans);
+  margin: 0;
+  font-family: var(--geo);
   font-size: var(--t-md);
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .brand__name b {
-  color: var(--ink);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 /* Search crumb bar (collapsed form) */
@@ -226,8 +259,11 @@ body {
   color: var(--ink);
   font-weight: 650;
 }
-.dot {
-  color: var(--line-2);
+.topbar .btn {
+  max-width: 100%;
+}
+.crumb + span {
+  flex: none;
 }
 
 /* Buttons */
@@ -249,7 +285,7 @@ body {
 }
 .btn--primary {
   background: var(--ink);
-  color: #ffffff;
+  color: var(--on-dark);
   border: 2px solid var(--ink);
   border-radius: var(--r-sm);
   font-family: var(--geo);
@@ -333,7 +369,7 @@ body {
   gap: var(--sp-2);
 }
 .field em {
-  color: var(--berry);
+  color: var(--ink);
   font-style: normal;
   font-weight: 650;
 }
@@ -367,15 +403,22 @@ select {
   border: 1px solid var(--line);
   color: var(--ink);
   border-radius: var(--r-sm);
-  padding: 11px 12px;
+  padding: 0 var(--sp-3);
   font: inherit;
-  font-size: var(--t-sm);
+  /* Never under 16px: iOS zooms the page when a smaller field is focused. */
+  font-size: var(--t-base);
   width: 100%;
   min-height: var(--tap);
 }
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 input[type="range"] {
-  accent-color: var(--berry);
+  accent-color: var(--ink);
   width: 100%;
+  height: var(--tap);
+  margin: 0;
 }
 input[type="checkbox"] {
   accent-color: var(--berry);
@@ -408,11 +451,10 @@ input[type="checkbox"] {
   border-radius: var(--r-pill);
   padding: var(--sp-2) var(--sp-3);
   font: inherit;
-  font-size: var(--t-xs);
-  letter-spacing: 0.02em;
+  font-size: var(--t-sm);
   cursor: pointer;
-  min-height: 36px;
-  transition: all 0.12s var(--ease);
+  min-height: var(--tap);
+  transition: background-color 0.12s var(--ease), border-color 0.12s var(--ease), color 0.12s var(--ease);
 }
 .chip:hover {
   border-color: var(--line-2);
@@ -421,7 +463,7 @@ input[type="checkbox"] {
 .chip--on {
   background: var(--berry);
   border-color: var(--berry);
-  color: #ffffff;
+  color: var(--on-dark);
   font-weight: 650;
 }
 .cinemas {
@@ -446,7 +488,7 @@ input[type="checkbox"] {
   color: var(--ink);
   padding: var(--sp-2) var(--sp-1);
   cursor: pointer;
-  min-height: 40px;
+  min-height: var(--tap);
 }
 .checklist__item input {
   width: auto;
@@ -555,15 +597,15 @@ input[type="checkbox"] {
   color: var(--ink);
 }
 .scorepill span {
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-size: var(--t-xs);
+  letter-spacing: 0;
   text-transform: uppercase;
   color: var(--muted);
   margin-top: 2px;
 }
 .scorepill[data-band="elite"] {
   background: var(--sw-elite-bg);
-  border-color: var(--berry-deep);
+  border-color: transparent;
 }
 .scorepill[data-band="elite"] b,
 .scorepill[data-band="elite"] span {
@@ -571,7 +613,7 @@ input[type="checkbox"] {
 }
 .scorepill[data-band="great"] {
   background: var(--sw-great-bg);
-  border-color: #c94848;
+  border-color: transparent;
 }
 .scorepill[data-band="great"] b,
 .scorepill[data-band="great"] span {
@@ -579,7 +621,7 @@ input[type="checkbox"] {
 }
 .scorepill[data-band="good"] {
   background: var(--sw-good-bg);
-  border-color: #d97e7e;
+  border-color: transparent;
 }
 .scorepill[data-band="good"] b,
 .scorepill[data-band="good"] span {
@@ -619,7 +661,7 @@ input[type="checkbox"] {
   display: inline-block;
   background: var(--blush);
   border: 1px solid var(--blush-2);
-  color: var(--berry-deep);
+  color: var(--ink-2);
   border-radius: var(--r-pill);
   padding: 1px var(--sp-2);
   font-size: var(--t-xs);
@@ -631,15 +673,15 @@ input[type="checkbox"] {
   margin: 0 var(--sp-5) var(--sp-2);
 }
 .sess__sub {
+  display: block;
   color: var(--muted);
   font-size: var(--t-xs);
   margin-top: 3px;
 }
 
 /* ── Hero seat map ─────────────────────────────────────────────────────── */
-/* .hero is the LIGHT frame (Glossier white card); .hero__head is the blush accent header band; the
- * screen + seat grid + foot/legend are the ONE deliberately dark cinematic "pit" (SOH cinematic
- * inset) so the heatmap glow reads at full contrast. */
+/* .hero is a white card. The screen, seat grid and legend form the one dark area of the app, so the
+ * seat glow reads at full contrast. */
 .hero {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -660,6 +702,7 @@ input[type="checkbox"] {
   font-family: var(--geo);
   font-weight: 700;
   font-size: var(--t-lg);
+  line-height: 1.25;
   letter-spacing: -0.005em;
   color: var(--ink);
 }
@@ -704,21 +747,21 @@ input[type="checkbox"] {
   color: #ffffff;
 }
 .hero[data-chain] .hero__title small {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--on-dark);
 }
 .hero[data-chain] .hero__book {
-  background: #ffffff;
+  background: var(--on-dark);
   color: var(--chain);
-  border-color: #ffffff;
+  border-color: var(--on-dark);
 }
 .hero[data-chain] .hero__head .btn--ghost {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.6);
-  color: #ffffff;
+  border-color: rgb(255 255 255 / 0.6);
+  color: var(--on-dark);
 }
 .hero[data-chain] .hero__head .btn--ghost:hover {
-  border-color: #ffffff;
-  color: #ffffff;
+  border-color: var(--on-dark);
+  color: var(--on-dark);
 }
 
 /* the cinematic pit: screen + map + legend share one continuous dark surface */
@@ -743,7 +786,8 @@ input[type="checkbox"] {
   height: 8px;
   margin: 0 auto var(--sp-2);
   border-radius: 50% / 100% 100% 0 0;
-  background: linear-gradient(180deg, #f4f4f4, #cfcfcf);
+  background-color: #e2e2e2;
+  background-image: linear-gradient(180deg in oklab, #f4f4f4, #cfcfcf);
   box-shadow: 0 0 34px 6px rgba(255, 255, 255, 0.3);
 }
 .mapscroll {
@@ -935,9 +979,6 @@ input[type="checkbox"] {
 .empty strong {
   color: var(--ink);
 }
-.empty code {
-  color: var(--berry);
-}
 
 /* Sticky mobile book (thumb zone) */
 .stickybook {
@@ -948,7 +989,8 @@ input[type="checkbox"] {
   display: none;
   gap: var(--sp-3);
   align-items: center;
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-3) max(var(--sp-4), env(safe-area-inset-right))
+    calc(var(--sp-3) + env(safe-area-inset-bottom)) max(var(--sp-4), env(safe-area-inset-left));
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--line);
@@ -986,15 +1028,8 @@ input[type="checkbox"] {
     text-align: center;
   }
   .app {
-    padding-bottom: 112px;
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
   }
-}
-
-.api-base {
-  color: var(--muted);
-  font-size: var(--t-xs);
-  margin: var(--sp-4) 0 0;
-  text-align: center;
 }
 
 /* ── Seats-Together mode (ST-4 L3) ─────────────────────────────────────── */
@@ -1006,10 +1041,16 @@ input[type="checkbox"] {
   border-radius: var(--r-pill);
   padding: var(--sp-1);
 }
-.btn--on {
+.btn--on,
+.btn--on:hover {
   background: var(--berry);
-  color: #ffffff;
+  color: var(--on-dark);
   border-color: var(--berry);
+}
+@media (max-width: 560px) {
+  .modetoggle .btn {
+    padding: 0 10px;
+  }
 }
 
 .together {
@@ -1023,6 +1064,14 @@ input[type="checkbox"] {
   flex-wrap: wrap;
   gap: var(--sp-3);
   align-items: flex-end;
+}
+.together__filters select {
+  width: auto;
+}
+@media (max-width: 560px) {
+  .together {
+    padding: 0;
+  }
 }
 .minscore {
   min-width: 180px;
@@ -1065,8 +1114,8 @@ input[type="checkbox"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  min-height: 32px;
+  min-width: var(--tap);
+  min-height: var(--tap);
   border-radius: var(--r-sm);
   border: 0;
   font: inherit;
@@ -1075,8 +1124,6 @@ input[type="checkbox"] {
 .matrix-cell--score {
   cursor: pointer;
 }
-/* Same 5-step signal as the seat-map ramp, restyled as the Glossier swatch ramp for legibility on
- * white (see --sw-* tokens above). */
 .matrix-cell--score[data-q="elite"] {
   background: var(--sw-elite-bg);
   color: var(--sw-elite-fg);
@@ -1103,7 +1150,7 @@ input[type="checkbox"] {
   font-size: var(--t-xs);
 }
 .matrix-cell--empty {
-  color: var(--line-2);
+  color: var(--muted);
 }
 
 .drillin {
@@ -1118,6 +1165,24 @@ input[type="checkbox"] {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.drillin__title {
+  margin: 0;
+  font-family: var(--geo);
+  font-size: var(--t-md);
+}
+.drillin__title small {
+  font-family: var(--sans);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.drillin__confirm-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: inherit;
+  font-weight: 650;
 }
 .drillin__list {
   list-style: none;
@@ -1139,13 +1204,16 @@ input[type="checkbox"] {
   color: var(--ink);
   cursor: pointer;
   font: inherit;
+  min-height: var(--tap);
 }
 .drillin__row[aria-pressed="true"] {
   border-color: var(--berry);
 }
+.drillin__time {
+  white-space: nowrap;
+}
 .drillin__avg {
   font-weight: 700;
-  color: var(--berry);
 }
 .drillin__asof {
   margin-left: auto;
@@ -1187,21 +1255,21 @@ input[type="checkbox"] {
   background: var(--cloud);
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
-  padding: var(--sp-2) var(--sp-4);
+  padding: 0 var(--sp-4);
+  min-height: var(--tap);
   cursor: pointer;
   transition: border-color 0.14s var(--ease), background 0.14s var(--ease), color 0.14s var(--ease);
 }
 .movielist__sortbtn:hover {
-  border-color: var(--berry);
+  border-color: var(--line-2);
 }
 .movielist__sortbtn.is-active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #ffffff;
+  background: var(--berry);
+  border-color: var(--berry);
+  color: var(--on-dark);
 }
 
-/* SOH poster-card grid (movielist-posters-sort): 3-4 cols desktop, 2 tablet, 1-2 mobile, even
- * gutters — "Spacing and section rhythm" in the design brief. */
+/* Poster cards: four columns on desktop, two below that. */
 .movielist__grid {
   list-style: none;
   margin: 0;
@@ -1266,7 +1334,7 @@ input[type="checkbox"] {
   flex-direction: column;
   gap: var(--sp-1);
   padding: var(--sp-3) var(--sp-4);
-  color: #ffffff;
+  color: var(--on-dark);
   flex: 1;
 }
 .postercard__caption--ink {
@@ -1304,13 +1372,15 @@ input[type="checkbox"] {
 }
 .postercard__meta {
   font-size: var(--t-xs);
-  opacity: 0.85;
 }
 .movielist__chainpicker {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
   margin-top: var(--sp-1);
+}
+.movielist__chainpicker .chip {
+  font-size: var(--t-xs);
 }
 
 .movieforward {
@@ -1327,6 +1397,7 @@ input[type="checkbox"] {
   font-family: var(--geo);
   font-weight: 700;
   font-size: var(--t-lg);
+  line-height: 1.25;
   color: var(--ink);
 }
 
@@ -1392,7 +1463,7 @@ input[type="checkbox"] {
   flex: none;
 }
 .stepper__btn:hover:not(:disabled) {
-  border-color: var(--berry);
+  border-color: var(--line-2);
 }
 .stepper__btn:disabled {
   opacity: 0.4;
@@ -1411,6 +1482,10 @@ input[type="checkbox"] {
   color: var(--ink-2);
 }
 
+.optionlist {
+  display: grid;
+  gap: var(--sp-3);
+}
 .rail--options {
   display: grid;
   gap: var(--sp-2);
@@ -1450,9 +1525,15 @@ input[type="checkbox"] {
   margin-top: 0;
 }
 .optionlist__dayfilter {
-  margin-top: var(--sp-2);
+  /* Room for the focus ring, which the scroll box would clip. */
+  margin: calc(-1 * var(--sp-1));
+  padding: var(--sp-1);
   overflow-x: auto;
   flex-wrap: nowrap;
+}
+.optionlist__dayfilter .chip {
+  flex: none;
+  white-space: nowrap;
 }
 
 .optionseatmap__actions {
@@ -1476,7 +1557,7 @@ input[type="checkbox"] {
   display: flex;
   gap: var(--sp-2);
   overflow-x: auto;
-  padding: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-4);
   margin: var(--sp-3) 0;
 }
 .datestrip__cell {
@@ -1503,14 +1584,14 @@ input[type="checkbox"] {
   color: var(--ink);
 }
 .datestrip__label {
-  font-size: 11px;
+  font-size: var(--t-xs);
   line-height: 1.2;
   text-align: center;
 }
 /* good-block: the one state worth a confident, filled-in look. */
 .datestrip__cell[data-state="good-block"] {
   border-width: 2px;
-  border-color: var(--berry);
+  border-color: var(--ink);
   font-weight: 650;
 }
 .datestrip__cell[data-state="good-block"] .datestrip__daynum {
@@ -1519,21 +1600,34 @@ input[type="checkbox"] {
 /* sold-held-now: heavily booked — a dashed, "closing" border. */
 .datestrip__cell[data-state="sold-held-now"] {
   border-style: dashed;
+  border-color: var(--muted);
 }
 /* stale: data can't be trusted right now — dotted border, muted text. */
 .datestrip__cell[data-state="stale"] {
   border-style: dotted;
+  border-color: var(--muted);
   color: var(--muted);
-  opacity: 0.85;
 }
 .datestrip__cell[data-state="stale"] .datestrip__daynum {
   color: var(--muted);
 }
 /* no-qualifying-block: plain/default — no extra weight or pattern. */
-/* not-cached: least information available — solid (not dashed, unlike sold-held-now), faint and
- * low opacity, so the two "nothing to book here" states read as visually distinct (#73 deferred
- * OPTIONAL, folded into 47c: they were both dashed before, differing only by opacity). */
+/* not-cached: the least information, so the quietest cell. Kept readable: it can be tapped. */
 .datestrip__cell[data-state="not-cached"] {
-  border-style: solid;
-  opacity: 0.5;
+  background: transparent;
+  color: var(--muted);
+}
+.datestrip__cell[data-state="not-cached"] .datestrip__daynum {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+  .postercard--button:hover {
+    transform: none;
+  }
 }

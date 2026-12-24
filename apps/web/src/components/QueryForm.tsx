@@ -338,6 +338,7 @@ export function QueryForm({ values, onChange, onSubmit, loading, onSummary }: Pr
               type="button"
               key={kind}
               className={`chip${values.allowedAreaKinds.includes(kind) ? " chip--on" : ""}`}
+              aria-pressed={values.allowedAreaKinds.includes(kind)}
               onClick={() => toggleArea(kind)}
             >
               {AREA_LABEL[kind]}

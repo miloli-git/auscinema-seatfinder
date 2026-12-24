@@ -1,0 +1,155 @@
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import * as together from "./fixtures/together.fixture";
+import { availabilityResponse, CINEMA, DAY, MOVIE, optionsResponse } from "./fixtures/movies.fixture";
+import { installRoutes } from "./fixtures/routes";
+
+const TAP = 44;
+const DAYS = 14;
+
+const dayAfter = (offset: number): string =>
+  new Date(Date.parse(DAY) + offset * 86_400_000).toISOString().slice(0, 10);
+
+/** Two weeks of sessions, so the day strips are wider than any phone. */
+async function installTwoWeeks(page: Page, baseURL: string): Promise<void> {
+  await installRoutes(page, baseURL);
+  await page.route("**/options?*", (route) => {
+    const base = optionsResponse(2, 74);
+    const options = Array.from({ length: DAYS }, (_, i) => ({
+      ...base.options[0]!,
+      sessionId: `s-${i}`,
+      date: dayAfter(i),
+      startsAt: `${dayAfter(i)}T19:30:00.000Z`,
+    }));
+    return route.fulfill({ json: { ...base, options, count: DAYS } });
+  });
+  await page.route("**/availability?*", (route) => {
+    const base = availabilityResponse(2, 74, CINEMA.id);
+    const states = ["good-block", "sold-held-now", "stale", "no-qualifying-block", "not-cached"];
+    const dates = Array.from({ length: DAYS }, (_, i) => ({
+      ...base.dates[0]!,
+      date: dayAfter(i),
+      state: states[i % states.length],
+    }));
+    return route.fulfill({ json: { ...base, dates } });
+  });
+}
+
+async function expectFits(page: Page): Promise<void> {
+  const { content, view } = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    view: document.documentElement.clientWidth,
+  }));
+  expect(content, "the page scrolls sideways").toBeLessThanOrEqual(view);
+  await expect(page.locator("body")).not.toContainText("API ·");
+}
+
+/** Every visible control is tall enough to tap, and its label fits inside it. */
+async function expectTappable(page: Page): Promise<void> {
+  const small = await page
+    .locator('button, select, a.btn, input:not([type="checkbox"]), .checklist__item, .field--check')
+    .evaluateAll((els, tap) =>
+      els
+        .filter((el) => el.checkVisibility())
+        .filter((el) => el.getBoundingClientRect().height < tap - 0.5 || el.scrollWidth > el.clientWidth + 1)
+        .map((el) => `${el.className || el.tagName}: ${el.textContent}`), TAP);
+  expect(small).toEqual([]);
+}
+
+async function expectOneScrollingLine(strip: Locator): Promise<void> {
+  const box = await strip.evaluate((el) => ({
+    tops: new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().top))).size,
+    scrolls: el.scrollWidth > el.clientWidth,
+  }));
+  expect(box).toEqual({ tops: 1, scrolls: true });
+}
+
+for (const width of [360, 390]) {
+  test.describe(`phone ${width}px`, () => {
+    test.use({ viewport: { width, height: 740 } });
+
+    test("films, film screen and seat map fit, with targets of 44px", async ({ page, baseURL }) => {
+      await installTwoWeeks(page, baseURL!);
+      await page.goto("/");
+      await expect(page.getByRole("button", { name: new RegExp(MOVIE.name) })).toBeVisible();
+      await expectFits(page);
+      await expectTappable(page);
+
+      await page.getByRole("button", { name: new RegExp(MOVIE.name) }).click();
+      const days = page.getByRole("tablist", { name: "Filter by day" });
+      await expectOneScrollingLine(days);
+      await expectFits(page);
+      await expectTappable(page);
+
+      await page.locator(".optioncard").first().click();
+      const seat = page.locator('.seat[data-class="standard"]').first();
+      await expect(seat).toHaveCSS("width", "22px");
+      await expect(seat).toHaveCSS("height", "22px");
+      await expectOneScrollingLine(page.getByRole("group", { name: "Date availability" }));
+      await expectFits(page);
+      await expectTappable(page);
+
+      await page.getByRole("tab", { name: "Plan group" }).click();
+      await expect(page.locator(".stepper")).toHaveCount(DAYS);
+      await expectFits(page);
+      await expectTappable(page);
+    });
+
+    test("Seats together fits, with targets of 44px", async ({ page, baseURL }) => {
+      await installRoutes(page, baseURL!);
+      await page.route("**/catalog*", (route) => route.fulfill({ json: together.catalogResponse() }));
+      await page.route("**/together*", (route) => route.fulfill({ json: together.togetherResponse(74) }));
+      await page.route("**/seatmap*", (route) => route.fulfill({ json: together.seatmapResponse() }));
+      await page.goto("/");
+      await page.getByRole("tab", { name: "Seats together" }).click();
+      await expectFits(page);
+      await expectTappable(page);
+
+      await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: "Supergirl" });
+      await page.getByRole("button", { name: "Scan" }).click();
+      await page.locator("td button").first().click();
+      await page.locator("[data-session-row]").first().click();
+      await expect(page.locator(".stickybook")).toBeVisible();
+      await expectFits(page);
+      await expectTappable(page);
+    });
+
+    test("Best seat fits, with targets of 44px", async ({ page, baseURL }) => {
+      await installRoutes(page, baseURL!);
+      await page.goto("/");
+      await page.getByRole("tab", { name: "Best seat" }).click();
+      await page.getByRole("textbox", { name: "Date" }).fill(DAY);
+      await page.getByRole("checkbox", { name: CINEMA.name }).check();
+      await expectFits(page);
+      await expectTappable(page);
+
+      await page.getByRole("combobox", { name: "Movie" }).selectOption({ label: MOVIE.name });
+      await page.getByRole("button", { name: "Find best seats" }).click();
+      await expect(page.locator(".stickybook")).toBeVisible();
+      await expectFits(page);
+      await expectTappable(page);
+    });
+  });
+}
+
+test("both fonts come from the site, and the text barely moves when they arrive", async ({ page, baseURL }) => {
+  await installRoutes(page, baseURL!);
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*.woff2", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const film = page.getByRole("button", { name: new RegExp(MOVIE.name) });
+  await expect(film).toBeVisible();
+  const before = await film.boundingBox();
+
+  release();
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() =>
+    [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', "")),
+  );
+  expect(loaded).toEqual(expect.arrayContaining(["Jost", "Hanken Grotesk"]));
+  const after = await film.boundingBox();
+  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+});

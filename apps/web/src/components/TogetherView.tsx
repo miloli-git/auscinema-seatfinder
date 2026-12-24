@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Matrix } from "./Matrix";
 import { TogetherDrillIn } from "./TogetherDrillIn";
 import { MinScoreControl } from "./MinScoreControl";
-import { getTogether, fetchCatalog, API_BASE, type CatalogMovie } from "../api";
+import { getTogether, fetchCatalog, type CatalogMovie } from "../api";
 import { chainLabel } from "../format";
 import { displayMovieTitle } from "../movies/present";
 import { buildMatrix, type TogetherResult } from "../together/matrix";
@@ -306,6 +306,7 @@ export function TogetherView() {
                 key={`${chip.kind} ${chip.raw ?? ""}`}
                 type="button"
                 className={`chip${on ? " chip--on" : ""}`}
+                aria-pressed={on}
                 onClick={() => toggleFormat(chip)}
               >
                 {chip.label}
@@ -313,7 +314,7 @@ export function TogetherView() {
             );
           })}
         </div>
-        <select value={timePreset} onChange={(e) => setTimePreset(e.target.value as TimePreset)}>
+        <select aria-label="Time" value={timePreset} onChange={(e) => setTimePreset(e.target.value as TimePreset)}>
           {TIME_PRESETS.map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
@@ -373,7 +374,6 @@ export function TogetherView() {
           <p className="hint">
             Pick a chain and movie, set party size and min score, then scan across cinemas and dates.
           </p>
-          <p className="api-base">API · {API_BASE || "same-origin (proxy)"}</p>
         </div>
       )}
     </div>
