@@ -1252,7 +1252,12 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-3);
+}
+/* On two lines the link would run into "Not listed?" above it. */
+.movielist__party .linkbtn {
+  white-space: nowrap;
 }
 .movielist__party .stepper {
   flex: none;

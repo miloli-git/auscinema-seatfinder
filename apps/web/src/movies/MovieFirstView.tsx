@@ -13,7 +13,7 @@ import { PAIR } from "./RareSeats";
 import type { SortMode } from "./sort";
 import type { CinemaOption, RareSession } from "./types";
 import { useCinemaOptions } from "./useCinemaOptions";
-import { useLink } from "./useLink";
+import { useLink, type CarriedParty } from "./useLink";
 
 type CatalogState =
   | { status: "loading" }
@@ -24,9 +24,9 @@ interface Props {
   /** Opens the live search, which reaches cinemas the cache does not cover. A film page says what to start with. */
   onSearchLive: (start?: SearchStart) => void;
   /** The party last chosen, here or in the live search. null goes by the address. */
-  party?: number | null;
+  party?: CarriedParty | null;
   /** Tells the live search the party, and the one on screen, for when someone goes forward to it. */
-  onParty?: (party: number, shown: number) => void;
+  onParty?: (party: CarriedParty, shown: number) => void;
 }
 
 /** The film list, then one film. */
@@ -35,7 +35,7 @@ export function MovieFirstView({ onSearchLive, party = null, onParty }: Props) {
   const films = state.status === "ready" ? state.films : null;
   const { link, notices, change, correct, clearNotices, openFilm, openList, closeMap, settle, setMapOpen } = useLink(films, party);
   const partyShown = partyOn(link, link.day);
-  useEffect(() => onParty?.(link.party, partyShown), [onParty, link.party, partyShown]);
+  useEffect(() => onParty?.({ party: link.party, bySearch: false }, partyShown), [onParty, link.party, partyShown]);
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("sessions");
 
@@ -173,7 +173,8 @@ export function MovieFirstView({ onSearchLive, party = null, onParty }: Props) {
       onCloseMap={closeMap}
       onBack={openList}
       onSearchLive={(day) => {
-        settle();
+        // A party set in the search comes back to this day, which the address may not name yet.
+        settle(link.groupMode ? day : undefined);
         const titles = film.entries.map((e) => e.title);
         const name = displayMovieTitle(film.displayTitle, film.entries[0]!.chain);
         onSearchLive({

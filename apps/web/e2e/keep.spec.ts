@@ -21,10 +21,12 @@ interface Setup {
   /** What the list says of every session with good seats. */
   score?: number;
   hoursOld?: number;
+  /** The age of Hexed's last session, when it differs. */
+  oldestHours?: number;
 }
 
 /** Dune at three cinemas and Hexed at IMAX. George Street has no good seats for Dune on the fourth day. */
-async function install(page: Page, baseURL: string, { score = 84, hoursOld = 0 }: Setup = {}): Promise<string[]> {
+async function install(page: Page, baseURL: string, { score = 84, hoursOld = 0, oldestHours = hoursOld }: Setup = {}): Promise<string[]> {
   await installRoutes(page, baseURL);
   const base = catalogResponse();
   const title = (movieKey: string, name: string) => ({
@@ -45,7 +47,7 @@ async function install(page: Page, baseURL: string, { score = 84, hoursOld = 0 }
   await page.route("**/options?*", (route) => {
     const params = new URL(route.request().url()).searchParams;
     const answer = optionsResponse(Number(params.get("party")), Number(params.get("minScore")));
-    const session = (movieKey: string, at: typeof IMAX, date: string, good = true) => ({
+    const session = (movieKey: string, at: typeof IMAX, date: string, good = true, age = hoursOld) => ({
       ...answer.options[0]!,
       movieKey,
       chain: at.chain,
@@ -56,14 +58,14 @@ async function install(page: Page, baseURL: string, { score = 84, hoursOld = 0 }
       startsAt: `${date}T18:30:00.000Z`,
       bestBlockScore: score,
       geometryConfidence: at.chain === "hoyts" ? "approximate" : "exact",
-      freshness: { asOf: new Date(Date.now() - hoursOld * 3_600_000).toISOString(), state: "fresh" },
+      freshness: { asOf: new Date(Date.now() - age * 3_600_000).toISOString(), state: "fresh" },
       ...(!good && { bestBlockScore: null, bestBlockSize: null, fitTier: "split", togetherCount: 1 }),
     });
     const all = [
       ...[D3, D4, D5].map((d) => session("event:1", IMAX, d)),
       ...[D3, D4, D5].map((d) => session("event:1", CITY, d, d !== D4)),
       ...[D3, D4].map((d) => session("hoyts:H1", BROADWAY, d)),
-      ...[D3, D4].map((d) => session("event:2", IMAX, d)),
+      ...[D3, D4].map((d) => session("event:2", IMAX, d, true, d === D4 ? oldestHours : hoursOld)),
     ];
     const [key, chain, cinemaId] = ["movieKey", "chain", "cinemaId"].map((n) => params.get(n));
     const options = all.filter((o) => (key ? o.movieKey === key : o.chain === chain && o.cinemaId === cinemaId));
@@ -302,4 +304,60 @@ test("360px by keyboard: the chosen cinema is in sight again after tabbing past 
   await page.keyboard.press("Tab");
   await expect(more(page)).toBeFocused();
   await expect(cinema(page, /IMAX Sydney/)).toBeInViewport({ ratio: 1 });
+});
+
+test("one old check does not make the whole cinema's list read as old", async ({ page, baseURL }) => {
+  await install(page, baseURL!, { oldestHours: 24 });
+  await page.goto("/?cinema=event:96");
+  const status = page.locator(".movielist__at").getByRole("status");
+  await expect(status).toHaveText("Good seats for 1 score 74 or more. Most checked in the last hour, the oldest 24h ago.");
+});
+
+for (const width of [320, 340, 350, 359, 360, 390]) {
+  test(`${width}px: "Not listed?" is clear of "Search another cinema"`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await install(page, baseURL!);
+    await page.goto("/");
+    const link = page.getByRole("button", { name: "Search another cinema" });
+    await expect(link).toBeInViewport({ ratio: 1 });
+    // The words themselves: the link's box is taller than its text, to be easy to tap.
+    const words = (el: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].map((r) => ({ top: r.top, bottom: r.bottom }));
+    };
+    const above = await page.getByText("Not listed?").evaluate(words);
+    const below = await link.evaluate(words);
+    expect(below).toHaveLength(1);
+    expect(above[0]!.bottom).toBeLessThanOrEqual(below[0]!.top);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
+test("Plan group: a party changed in the live search goes back to its day alone", async ({ page, baseURL }) => {
+  await install(page, baseURL!);
+  await page.goto(`/?film=dune-part-three&day=${D5}&group=${D4}:3,${D5}:4`);
+  const count = page.locator(".filmcontrols .stepper__value");
+  await expect(count).toHaveText("4");
+  await page.getByRole("button", { name: "Search another cinema" }).click();
+  await expect(party(page)).toContainText("4");
+  await more(page).click();
+  await more(page).click();
+  await page.getByRole("button", { name: "Back to film" }).click();
+  await expect(count).toHaveText("6");
+  await expect.poll(() => query(page)).toBe(`?film=dune-part-three&day=${D5}&group=${D4}:3,${D5}:6`);
+  await page.goForward();
+  await expect(party(page)).toContainText("6");
+
+  // The day on screen may be one the address does not name.
+  await page.goto("/?film=dune-part-three&group=on");
+  await expect(day(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Search another cinema" }).click();
+  await expect(party(page)).toContainText("2");
+  await page.reload();
+  await more(page).click();
+  await more(page).click();
+  await page.getByRole("button", { name: "Back to film" }).click();
+  await expect(count).toHaveText("3");
+  await expect.poll(() => query(page)).toBe(`?film=dune-part-three&day=${D3}&group=${D3}:3`);
 });

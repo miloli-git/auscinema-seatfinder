@@ -29,6 +29,7 @@ shared by every page, the film list included. The others need a `film`.
 
 `/?view=search` opens "Search another cinema". What you fill in there is not in the address. Opened from a
 film, it starts with that film, party and day, and a party changed there goes back with you.
+In Plan group it goes back as the count for that day, at least 2, and the other days keep theirs.
 
 - **No chain ids for films.** They change, and each chain has its own. When a chain lists the same title
   twice, the listing with more sessions has the plain name, and the other adds its chain: `dune.hoyts`,

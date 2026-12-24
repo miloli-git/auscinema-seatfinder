@@ -10,6 +10,7 @@ import {
   FILM_GONE,
   formatLink,
   LISTING_GONE,
+  MIN_GROUP,
   parseLink,
   sameCinema,
   type Choices,
@@ -65,17 +66,28 @@ export function stepUp(): boolean {
   return true;
 }
 
+/** A party set since the address of the page to open was written. */
+export interface CarriedParty {
+  party: number;
+  /** Set in the live search, which in Plan group is for the day it was opened from. */
+  bySearch: boolean;
+}
+
+function withParty(link: FilmLink, { party, bySearch }: CarriedParty): FilmLink {
+  if (!bySearch || !link.groupMode || link.day === null) return { ...link, party };
+  return { ...link, dayCounts: new Map(link.dayCounts).set(link.day, Math.max(MIN_GROUP, party)) };
+}
+
 const readAddress = () => parseLink(window.location.search, sydneyNow().date);
 
 /**
  * Keeps the film view and the address in step. A film and a seat map each get a history entry.
  * Everything else rewrites the current one, so going back never replays a setting.
- * `party` is one set on another page since this address was written.
  */
-export function useLink(films: ReadonlyMap<string, TitleGroup> | null, party: number | null = null) {
+export function useLink(films: ReadonlyMap<string, TitleGroup> | null, party: CarriedParty | null = null) {
   const [opened] = useState(() => {
     const { link: read, issues } = readAddress();
-    return { link: party === null ? read : { ...read, party }, issues };
+    return { link: party === null ? read : withParty(read, party), issues };
   });
   const [link, setLink] = useState<FilmLink>(opened.link);
   const [notices, setNotices] = useState<readonly string[]>(opened.issues);
@@ -184,10 +196,14 @@ export function useLink(films: ReadonlyMap<string, TitleGroup> | null, party: nu
     setNotices((now) => [...new Set([...now, ...why])]);
   }, []);
   const clearNotices = useCallback(() => setNotices([]), []);
-  /** Puts a choice made a moment ago in the address, for when this page is left. */
-  const settle = useCallback(() => {
-    if (query !== null && window.location.search !== query) write("replaceState", entry(), query);
-  }, [query]);
+  /** Puts what is on screen in the address, for when this page is left. `day` is for a day the link leaves open. */
+  const settle = useCallback(
+    (day: string | null = link.day) => {
+      const left = query === null ? null : formatLink({ ...link, day });
+      if (left !== null && window.location.search !== left) write("replaceState", entry(), left);
+    },
+    [link, query],
+  );
   /** Opens a film, or one of its sessions when `at` has one. Choices in `at` that differ are the site's. */
   const openFilm = useCallback(
     (name: string, at: Partial<FilmLink> = {}) => {

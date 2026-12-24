@@ -7,7 +7,7 @@ import { SeatMapView } from "./components/SeatMapView";
 import { SiteFooter } from "./components/SiteFooter";
 import { StickyBook } from "./components/StickyBook";
 import { MovieFirstView } from "./movies/MovieFirstView";
-import { openedFromFilm, pushPage, SEARCH_VIEW, stepUp } from "./movies/useLink";
+import { openedFromFilm, pushPage, SEARCH_VIEW, stepUp, type CarriedParty } from "./movies/useLink";
 import { fetchBest, fetchSeatMap, type ScoringParams } from "./api";
 import type { BestResponse, ScoredSeatMap, Session } from "./types";
 import { pickFor, pickLabel } from "./seatPick";
@@ -33,8 +33,8 @@ export function App() {
   const [film, setFilm] = useState<WantedFilm | null>(null);
   const [party, setParty] = useState(1);
   /** The party for the film pages, where a day in Plan group can have its own. null until one is known. */
-  const [filmsParty, setFilmsParty] = useState<number | null>(null);
-  const keepParty = useCallback((forFilms: number, shown: number) => {
+  const [filmsParty, setFilmsParty] = useState<CarriedParty | null>(null);
+  const keepParty = useCallback((forFilms: CarriedParty, shown: number) => {
     setFilmsParty(forFilms);
     setParty(shown);
   }, []);
@@ -249,7 +249,7 @@ export function App() {
           film={film}
           onFilmChange={setFilm}
           party={party}
-          onPartyChange={(n) => keepParty(n, n)}
+          onPartyChange={(n) => keepParty({ party: n, bySearch: true }, n)}
           onSummary={setSummary}
         />
         <label className="field field--check">
