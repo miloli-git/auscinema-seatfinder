@@ -26,16 +26,22 @@ const realSeats = (map) => map.seats.filter((s) => s?.status !== "spacer");
 const isMap = (m) => Array.isArray(m?.seats) && hasIds(realSeats(m)) && realSeats(m).every((s) => s.status);
 const hasIds = (list) => Array.isArray(list) && list.every((x) => typeof x?.id === "string" && x.id !== "");
 
+/** Hoyts answers 410 for a sold-out session. The site passes that on as a 502 with this text. */
+const isSoldOut = (status, body) => status === 502 && /^Hoyts request failed: 410 /.test(body?.error);
+
 /** Returns what passed. Throws with the step and the reason on anything else. */
 async function checkChain(site, chain, get, now, count) {
   async function ask(step, path, params, valid) {
-    if (count.requests >= MAX_REQUESTS) throw new Error(`${step}: stopped at ${MAX_REQUESTS} requests`);
+    if (count.requests >= MAX_REQUESTS) {
+      throw new Error(`${step}: stopped at ${MAX_REQUESTS} requests without finding a free seat`);
+    }
     count.requests += 1;
     const fail = (why) => new Error(`${step}: ${why}`);
     const res = await get(`${site}${path}?${new URLSearchParams({ chain, ...params })}`).catch((err) => {
       throw fail(`no answer (${err.cause?.code ?? err.message})`);
     });
     const body = await res.json().catch(() => null);
+    if (step === "seat map" && isSoldOut(res.status, body)) return null;
     if (res.status !== 200) throw fail(`status ${res.status}${body?.error ? ` (${body.error})` : ""}`);
     if (!valid(body)) throw fail("status 200 with an unexpected reply");
     return body;
@@ -53,20 +59,24 @@ async function checkChain(site, chain, get, now, count) {
   }
   if (films.length === 0) throw new Error(`films: status 200 with none at ${cinema.name} for ${DAYS_AHEAD} days`);
 
-  const film = films[0];
-  const params = { movieId: film.id, cinemaIds: cinema.id, date };
-  const sessions = (await ask("sessions", "/sessions", params, hasIds)).filter((s) => s.seatAllocation === true);
-  if (sessions.length === 0) throw new Error(`sessions: status 200 with none to book for ${film.name} on ${date}`);
-
-  const tries = sessions.sort((a, b) => (b.seatsAvailable ?? 0) - (a.seatsAvailable ?? 0)).slice(0, MAX_SEAT_MAPS);
-  for (const { id } of tries) {
-    const map = await ask("seat map", "/seatmap", { sessionId: id }, isMap);
-    const seats = realSeats(map);
-    if (seats.length === 0) throw new Error("seat map: status 200 with no seats");
-    const free = seats.filter((s) => s.status === "available").length;
-    if (free > 0) return `${film.name} at ${cinema.name}, ${date}, ${free} of ${seats.length} seats free`;
+  let tried = 0;
+  for (const film of films) {
+    const params = { movieId: film.id, cinemaIds: cinema.id, date };
+    const sessions = (await ask("sessions", "/sessions", params, hasIds)).filter((s) => s.seatAllocation === true);
+    sessions.sort((a, b) => (b.seatsAvailable ?? 0) - (a.seatsAvailable ?? 0));
+    for (const { id } of sessions.slice(0, MAX_SEAT_MAPS - tried)) {
+      tried += 1;
+      const map = await ask("seat map", "/seatmap", { sessionId: id }, isMap);
+      if (map === null) continue;
+      const seats = realSeats(map);
+      if (seats.length === 0) throw new Error("seat map: status 200 with no seats");
+      const free = seats.filter((s) => s.status === "available").length;
+      if (free > 0) return `${film.name} at ${cinema.name}, ${date}, ${free} of ${seats.length} seats free`;
+    }
+    if (tried === MAX_SEAT_MAPS) break;
   }
-  throw new Error(`seat map: status 200 with no free seat in ${tries.length} sessions of ${film.name}`);
+  if (tried > 0) throw new Error(`seat map: sold out in all ${tried} sessions tried at ${cinema.name} on ${date}`);
+  throw new Error(`sessions: status 200 with none to book at ${cinema.name} on ${date}`);
 }
 
 export async function checkChains(site, get, now = new Date()) {
