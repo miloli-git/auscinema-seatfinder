@@ -1,13 +1,12 @@
 /**
  * Live end-to-end integration smoke (GitHub issue #11).
  *
- * NOT part of CI, which tests it with fake adapters only (smoke.test.mjs). This is a runnable script that hits the REAL
+ * NOT part of CI and NOT a `node --test` suite. This is a runnable script that hits the REAL
  * chain backends for a CURRENT date (computed from the system clock) and exercises the whole
  * pipeline per chain: listCinemas -> listSessions -> getSeatMap -> rankSeats. It catches
  * real-world drift the date-bound offline fixtures can't.
  *
- * Run:  npm run smoke                            (builds the workspaces, then asks all four chains)
- *       npm run smoke -- --chains=event,hoyts    (asks only these)
+ * Run:  npm run smoke    (builds the workspaces, then runs this against live backends)
  *
  * Behaviour:
  *   - Each chain runs independently; one chain failing does not abort the others.
@@ -16,7 +15,6 @@
  *     + single retry apply; no hammering.
  *   - Discovers ids dynamically (no hardcoded, expiry-prone fixture ids).
  */
-import { pathToFileURL } from "node:url";
 import { EventCinemasAdapter } from "@auscinema/adapter-event";
 import { HoytsAdapter } from "@auscinema/adapter-hoyts";
 import { ReadingAdapter } from "@auscinema/adapter-reading";
@@ -168,77 +166,29 @@ async function smokeChain(name: string, adapter: ChainAdapter): Promise<ChainRes
 
 // --- runner -----------------------------------------------------------------
 
-type AdapterMakers = Record<string, () => ChainAdapter>;
-
-const ADAPTERS: AdapterMakers = {
-  event: () => new EventCinemasAdapter(),
-  hoyts: () => new HoytsAdapter(),
-  reading: () => new ReadingAdapter(),
-  village: () => new VillageAdapter(),
-};
-
-/** The chains to ask. Throws on anything unclear, so a typo never passes with nothing checked. */
-export function chosenChains(args: string[], known: string[]): string[] {
-  const flag = "--chains=";
-  const usage = `Use ${flag}<names> with one or more of: ${known.join(", ")}`;
-  const stray = args.find((a) => !a.startsWith(flag));
-  if (stray !== undefined) throw new Error(`unknown argument "${stray}". ${usage}`);
-  if (args.length > 1) throw new Error(`${flag} was given more than once. ${usage}`);
-  if (args.length === 0) return known;
-
-  const names = args[0]!.slice(flag.length).split(",");
-  names.forEach((name, i) => {
-    if (name === "") throw new Error(`empty chain name in "${args[0]}". ${usage}`);
-    if (!known.includes(name)) throw new Error(`unknown chain "${name}". ${usage}`);
-    if (names.indexOf(name) !== i) throw new Error(`chain "${name}" is listed twice. ${usage}`);
-  });
-  return names;
-}
-
-/** npm keeps `npm run smoke --chains=event` for itself, and the script would then ask all four. */
-function refuseSwallowedOption(env: NodeJS.ProcessEnv): void {
-  const swallowed = env.npm_config_chains;
-  if (swallowed === undefined) return;
-  const names = swallowed === "" || swallowed === "true" ? "<names>" : swallowed;
-  throw new Error(`npm took --chains for itself. Put -- before it: npm run smoke -- --chains=${names}`);
-}
-
-/** Returns the exit code. */
-export async function runSmoke(
-  args: string[],
-  adapters: AdapterMakers = ADAPTERS,
-  log: (line: string) => void = console.log,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<number> {
-  let names: string[];
-  try {
-    refuseSwallowedOption(env);
-    names = chosenChains(args, Object.keys(adapters));
-  } catch (err) {
-    log(`smoke not started: ${(err as Error).message}`);
-    return 1;
-  }
-
+async function main(): Promise<void> {
   const now = new Date();
-  log(`auscinema live smoke - ${now.toISOString()} (dates ${localDate(0)} .. ${localDate(DATE_HORIZON_DAYS)})\n`);
+  console.log(`auscinema live smoke - ${now.toISOString()} (dates ${localDate(0)} .. ${localDate(DATE_HORIZON_DAYS)})\n`);
 
-  // Run the chains in parallel but independently; one failure can't abort the others.
-  const results = await Promise.all(names.map((name) => smokeChain(name, adapters[name]!())));
+  const chains: Array<[string, ChainAdapter]> = [
+    ["event", new EventCinemasAdapter()],
+    ["hoyts", new HoytsAdapter()],
+    ["reading", new ReadingAdapter()],
+    ["village", new VillageAdapter()],
+  ];
 
-  for (const r of results) log(r.line);
+  // Run all chains in parallel but independently; one failure can't abort the others.
+  const results = await Promise.all(chains.map(([name, adapter]) => smokeChain(name, adapter)));
+
+  for (const r of results) console.log(r.line);
 
   const passed = results.filter((r) => r.ok).length;
-  log(`\n${passed}/${results.length} passed`);
-  return passed < results.length ? 1 : 0;
+  console.log(`\n${passed}/${results.length} passed`);
+
+  if (passed < results.length) process.exitCode = 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runSmoke(process.argv.slice(2))
-    .then((code) => {
-      process.exitCode = code;
-    })
-    .catch((err) => {
-      console.error(`smoke crashed: ${(err as Error).stack ?? err}`);
-      process.exitCode = 1;
-    });
-}
+main().catch((err) => {
+  console.error(`smoke crashed: ${(err as Error).stack ?? err}`);
+  process.exitCode = 1;
+});

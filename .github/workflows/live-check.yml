@@ -1,7 +1,7 @@
 name: Weekly live check
 
-# Calls the real cinema chains and the live site, so it stays out of CI and is never a required check.
-# If a chain blocks GitHub, take that chain out of this check. Do not work around the block.
+# Asks the live site, which asks each cinema chain as it does for a visitor. It never asks a chain itself.
+# It depends on services we do not run, so it stays out of CI and is never a required check.
 
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       fail_on_purpose:
-        description: Only fail, to test the failure email. Asks no chain and does not open the site.
+        description: Only fail, to test the failure email. Does not ask the site anything.
         type: boolean
         default: false
 
@@ -17,38 +17,22 @@ permissions:
   contents: read
 
 jobs:
-  # Event and Hoyts only: Reading and Village refuse requests from GitHub, so they are checked elsewhere.
-  # No retry here: a chain that says no is asked once a week, not twice.
+  # Needs no packages. Do not rerun it to see if a chain has changed its mind.
   chains:
     if: ${{ !inputs.fail_on_purpose }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      TZ: Australia/Sydney # the smoke starts from today's date, which is still Sunday in UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
-          cache: npm
-      - run: npm ci
-      - name: Ask each chain for one seat map
-        shell: bash # adds pipefail, so tee does not hide a failure
-        run: npm run smoke -- --chains=event,hoyts 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "### Chains"
-            echo
-            echo '```text'
-            grep -E '^(PASS|FAIL) |^[0-9]+/[0-9]+ passed|^smoke (crashed|not started)' "$RUNNER_TEMP/smoke.txt" \
-              || echo "The check did not finish. See the log."
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+      - run: node scripts/live-chains.mjs https://seatfinder.miloli.org
 
+  # After the chains, passed or failed, so that both together stay under the site's limit per visitor.
   site:
-    if: ${{ !inputs.fail_on_purpose }}
+    needs: chains
+    if: ${{ !cancelled() && !inputs.fail_on_purpose }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -68,5 +52,5 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: |
-          echo "Failed on purpose. No chain was asked and the site was not opened." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Failed on purpose. The site was not asked anything." | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1

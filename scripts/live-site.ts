@@ -23,7 +23,7 @@ const CHAINS: Record<string, { label: string; host: string }> = {
   village: { label: "Village", host: "villagecinemas.com.au" },
 };
 
-/** The chains this check may cause a request to. The others refuse GitHub and are checked elsewhere. */
+/** The chains this check may cause a request to. live-chains.mjs covers all four. */
 const MAY_ASK = ["event", "hoyts"];
 
 interface Option {
