@@ -1,0 +1,58 @@
+name: Weekly live check
+
+# Calls the real cinema chains and the live site, so it stays out of CI and is never a required check.
+# If a chain blocks GitHub, take that chain out of this check. Do not work around the block.
+
+on:
+  # Temporary, for one trial run.
+  push:
+    branches: [feat/weekly-live-check]
+  schedule:
+    - cron: "17 20 * * 0" # Monday morning in Sydney
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # No retry here: a chain that says no is asked once a week, not twice.
+  chains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Australia/Sydney # the smoke starts from today's date, which is still Sunday in UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - name: Ask each chain for one seat map
+        shell: bash # adds pipefail, so tee does not hide a failure
+        run: npm run smoke 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Chains"
+            echo
+            echo '```text'
+            grep -E '^(PASS|FAIL) |^[0-9]+/[0-9]+ passed|^smoke crashed' "$RUNNER_TEMP/smoke.txt" \
+              || echo "The check did not finish. See the log."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Tries once more by itself, and only if the site did not answer properly.
+      - run: npx tsx scripts/live-site.ts https://seatfinder.miloli.org

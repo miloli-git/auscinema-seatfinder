@@ -35,6 +35,8 @@ docker stop seatfinder-test
 
 - **Go easy on the cinemas.** Tests use saved responses and never call a chain. Do not add a loop or a
   CI job that does. `npm run smoke` calls all four for real: run it by hand, and rarely.
+  The one exception is the [weekly live check](.github/workflows/live-check.yml). Never rerun it to see if
+  a chain has changed its mind.
 - **Say only what the data supports.** Old, missing or unmatched data must never be shown as "no seats".
 - **Compute dates in tests from the current date.** Fixed dates have broken CI before.
 - **Session times are local cinema time**, even where the string ends in `Z`. Never convert them as UTC.
