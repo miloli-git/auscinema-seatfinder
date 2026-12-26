@@ -32,10 +32,10 @@ function fakes(broken = []) {
   return { adapters, calls, asked: () => [...new Set(calls.map((c) => c.split(" ")[0]))].sort() };
 }
 
-async function smoke(args, broken) {
+async function smoke(args, broken, env = {}) {
   const { adapters, calls, asked } = fakes(broken);
   const lines = [];
-  const code = await runSmoke(args, adapters, (line) => lines.push(line));
+  const code = await runSmoke(args, adapters, (line) => lines.push(line), env);
   return { code, calls, asked: asked(), text: lines.join("\n") };
 }
 
@@ -86,11 +86,31 @@ for (const [args, message] of REFUSED) {
   });
 }
 
-test("the command itself exits 1 on a bad name", () => {
+for (const [value, command] of [
+  ["event", "--chains=event"],
+  ["true", "--chains=<names>"],
+]) {
+  test(`refuses an option that npm kept for itself (${value})`, async () => {
+    const run = await smoke([], [], { npm_config_chains: value });
+    assert.equal(run.code, 1);
+    assert.equal(run.text.split(": ").at(-1), `npm run smoke -- ${command}`);
+    assert.deepEqual(run.calls, []);
+  });
+}
+
+test("the command itself exits 1 on a bad name or a swallowed option", () => {
   const script = fileURLToPath(new URL("./smoke.ts", import.meta.url));
   // Without fetch, a mistake here could still never reach a chain.
   const noNetwork = "data:text/javascript,globalThis.fetch=()=>{throw new Error('no network in tests')}";
-  const run = spawnSync(process.execPath, ["--import", noNetwork, script, "--chains=odeon"], { encoding: "utf8" });
-  assert.equal(run.status, 1, run.stderr);
-  assert.match(run.stdout, /^smoke not started: unknown chain "odeon"/);
+  const run = (args, env) =>
+    spawnSync(process.execPath, ["--import", noNetwork, script, ...args], {
+      encoding: "utf8",
+      env: { ...process.env, ...env },
+    });
+  const badName = run(["--chains=odeon"], {});
+  assert.equal(badName.status, 1, badName.stderr);
+  assert.match(badName.stdout, /^smoke not started: unknown chain "odeon"/);
+  const swallowed = run([], { npm_config_chains: "event" });
+  assert.equal(swallowed.status, 1, swallowed.stderr);
+  assert.match(swallowed.stdout, /^smoke not started: npm took --chains for itself/);
 });

@@ -195,14 +195,24 @@ export function chosenChains(args: string[], known: string[]): string[] {
   return names;
 }
 
+/** npm keeps `npm run smoke --chains=event` for itself, and the script would then ask all four. */
+function refuseSwallowedOption(env: NodeJS.ProcessEnv): void {
+  const swallowed = env.npm_config_chains;
+  if (swallowed === undefined) return;
+  const names = swallowed === "" || swallowed === "true" ? "<names>" : swallowed;
+  throw new Error(`npm took --chains for itself. Put -- before it: npm run smoke -- --chains=${names}`);
+}
+
 /** Returns the exit code. */
 export async function runSmoke(
   args: string[],
   adapters: AdapterMakers = ADAPTERS,
   log: (line: string) => void = console.log,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
   let names: string[];
   try {
+    refuseSwallowedOption(env);
     names = chosenChains(args, Object.keys(adapters));
   } catch (err) {
     log(`smoke not started: ${(err as Error).message}`);

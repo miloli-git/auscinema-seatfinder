@@ -1,6 +1,6 @@
 /**
  * Follows one visitor's path on the live site at phone size: films, a film, a session, its seat map.
- * Never opens a Book link or a chain's page. The site's own server asks one chain for one seat map.
+ * Never opens a Book link or a chain's page. The site's own server asks Event or Hoyts for one seat map.
  *
  *   npx tsx scripts/live-site.ts https://seatfinder.miloli.org
  */
@@ -12,6 +12,7 @@ const PHONE = { width: 390, height: 844 };
 const STEP_MS = 20_000;
 const SEAT_MAP_MS = 45_000; // the server's own chain call may take 15 s twice
 const RETRY_AFTER_MS = 60_000;
+const MAX_FILMS = 10; // each film opened costs a few requests of the site's limit per visitor
 /** About three times a normal visit with every poster loaded (1.01 MB on 26 Dec 2026). One full-size poster can break it. */
 export const MAX_BYTES = 3_000_000;
 
@@ -21,6 +22,9 @@ const CHAINS: Record<string, { label: string; host: string }> = {
   reading: { label: "Reading", host: "readingcinemas.com.au" },
   village: { label: "Village", host: "villagecinemas.com.au" },
 };
+
+/** The chains this check may cause a request to. The others refuse GitHub and are checked elsewhere. */
+const MAY_ASK = ["event", "hoyts"];
 
 interface Option {
   chain: string;
@@ -87,18 +91,19 @@ export function linkProblem(href: string, option: Option): string | null {
   return href === option.bookingUrl ? null : `differs from the session's own link: ${href}`;
 }
 
-export async function checkSite(page: Page, site: string): Promise<SiteResult> {
+/** `downloadWaitMs` is how long a step waits for downloads before it goes on without them. */
+export async function checkSite(page: Page, site: string, downloadWaitMs = STEP_MS): Promise<SiteResult> {
   const origin = new URL(site).origin;
   // Cloudflare serves its own scripts from /cdn-cgi/ on our address. They are not our code.
-  const ours = (url: string): boolean =>
-    URL.canParse(url) && new URL(url).origin === origin && !new URL(url).pathname.startsWith("/cdn-cgi/");
+  const cloudflares = (url: string): boolean => url.startsWith(`${origin}/cdn-cgi/`);
+  const ours = (url: string): boolean => URL.canParse(url) && new URL(url).origin === origin && !cloudflares(url);
   const checks: Check[] = [];
   const add = (name: string, ok: boolean, detail: string): void => void checks.push({ name, ok, detail });
 
   const failed: string[] = [];
   const errors: string[] = [];
   const options = new Map<string, Option>();
-  const reading: Promise<void>[] = [];
+  let reading: Promise<void>[] = [];
   let outage = false;
 
   page.on("requestfailed", (req) => {
@@ -121,27 +126,74 @@ export async function checkSite(page: Page, site: string): Promise<SiteResult> {
       reading.push(read().catch(() => undefined));
     }
   });
-  page.on("pageerror", (err) => errors.push(firstLine(err)));
   page.on("console", (msg) => {
     if (msg.type() === "error" && ours(msg.location().url)) errors.push(msg.text().split("\n")[0]!);
   });
 
   // The browser's own count of bytes received, which includes posters from the chains' image hosts.
-  const pending = new Map<string, string>();
-  const sizes: Array<{ url: string; bytes: number }> = [];
+  const downloads = new Map<string, { url: string; bytes: number; done: boolean; waitedFor: boolean }>();
+  const all = () => [...downloads.values()];
+  // Cloudflare's usage reports are sent without waiting for an answer, so they never count as finished.
+  const open = () => all().filter((d) => !d.done && !cloudflares(d.url));
+  const totalBytes = (): number => all().reduce((sum, d) => sum + d.bytes, 0);
   const cdp = await page.context().newCDPSession(page);
-  cdp.on("Network.requestWillBeSent", (e) => void pending.set(e.requestId, e.request.url));
-  cdp.on("Network.loadingFailed", (e) => void pending.delete(e.requestId));
+  cdp.on("Network.requestWillBeSent", (e) => {
+    downloads.set(e.requestId, { url: e.request.url, bytes: 0, done: false, waitedFor: false });
+  });
+  cdp.on("Network.dataReceived", (e) => {
+    const download = downloads.get(e.requestId);
+    if (download) download.bytes += Math.max(e.encodedDataLength, e.dataLength);
+  });
+  cdp.on("Network.loadingFailed", (e) => {
+    const download = downloads.get(e.requestId);
+    if (download) download.done = true;
+  });
   cdp.on("Network.loadingFinished", (e) => {
-    sizes.push({ url: pending.get(e.requestId) ?? "", bytes: e.encodedDataLength });
-    pending.delete(e.requestId);
+    const download = downloads.get(e.requestId);
+    if (download) Object.assign(download, { bytes: e.encodedDataLength, done: true });
+  });
+  // Not page.on("pageerror"), which does not say which script threw.
+  cdp.on("Runtime.exceptionThrown", ({ exceptionDetails: e }) => {
+    const script = e.stackTrace?.callFrames[0]?.url || e.url;
+    if (!script || ours(script)) errors.push(firstLine(e.exception?.description ?? e.text));
   });
   await cdp.send("Network.enable");
+  await cdp.send("Runtime.enable");
+
+  /** Waits for downloads to end, but only once for any one of them, and not after the limit is passed. */
   const settle = async (): Promise<void> => {
-    const deadline = Date.now() + STEP_MS;
-    for (let quiet = 0; quiet < 5 && Date.now() < deadline; quiet = pending.size === 0 ? quiet + 1 : 0) {
+    const deadline = Date.now() + downloadWaitMs;
+    const waiting = () => open().filter((d) => !d.waitedFor);
+    for (let quiet = 0; quiet < 5 && Date.now() < deadline && totalBytes() <= MAX_BYTES; ) {
       await page.waitForTimeout(100);
+      quiet = waiting().length === 0 ? quiet + 1 : 0;
     }
+    for (const d of waiting()) d.waitedFor = true;
+  };
+
+  const sessions = page.locator("button[data-session]:visible");
+  /** The first session on screen that belongs to a chain we may ask. */
+  const allowedOnScreen = async (): Promise<Option | undefined> => {
+    const ids = await sessions.evaluateAll((els) => els.map((el) => el.getAttribute("data-session") ?? ""));
+    const found = ids.map((id) => {
+      const option = options.get(id);
+      need(option, `session ${id} is on the page but not in the site's own data`);
+      return option;
+    });
+    return found.find((o) => MAY_ASK.includes(o.chain));
+  };
+  /** The day the film opens on, then its other days in order. */
+  const allowedInFilm = async (): Promise<Option | undefined> => {
+    const onOpening = await allowedOnScreen();
+    if (onOpening || ![...options.values()].some((o) => MAY_ASK.includes(o.chain))) return onOpening;
+    const days = page.locator(".datestrip__cell");
+    for (let i = 0; i < (await days.count()); i += 1) {
+      await days.nth(i).click();
+      await page.locator('.datestrip__cell[aria-pressed="true"]').waitFor();
+      const option = await allowedOnScreen();
+      if (option) return option;
+    }
+    return undefined;
   };
 
   let step = NAMES.home;
@@ -165,18 +217,31 @@ export async function checkSite(page: Page, site: string): Promise<SiteResult> {
     add(step, true, `${count} films, version ${version}`);
 
     step = NAMES.film;
-    const film = films.first();
-    const title = (await film.locator(".postercard__title").innerText()).trim();
-    await film.click();
-    const session = page.locator("button[data-session]:visible").first();
-    await session.waitFor();
-    await settle();
-    await Promise.all(reading);
-    const id = (await session.getAttribute("data-session")) ?? "";
+    const names = MAY_ASK.map((chain) => CHAINS[chain]!.label);
+    const listed = films.filter({ has: page.locator(".postercard__meta", { hasText: new RegExp(names.join("|")) }) });
+    const tries = Math.min(await listed.count(), MAX_FILMS);
+    let title = "";
+    let option: Option | undefined;
+    for (let i = 0; i < tries && !option; i += 1) {
+      if (i > 0) {
+        await page.getByRole("button", { name: "← Films" }).click();
+        await films.first().waitFor();
+      }
+      options.clear();
+      reading = [];
+      title = (await listed.nth(i).locator(".postercard__title").innerText()).trim();
+      await listed.nth(i).click();
+      const answered = page.locator(".movieforward__availability").filter({ hasText: /\S/, hasNotText: "Finding" });
+      await answered.or(page.locator(".movieforward .banner--error")).first().waitFor();
+      await settle();
+      await Promise.all(reading);
+      option = await allowedInFilm();
+    }
+    need(option, `no ${names.join(" or ")} session found in the ${tries} films tried, so no seat map was opened`);
+    const id = option.sessionId;
+    const session = page.locator(`button[data-session=${JSON.stringify(id)}]:visible`).first();
     const tapped = (await session.locator(".sess__time, .time__clock").innerText()).trim();
-    const option = options.get(id);
-    need(option, "the session on the page is not in the site's own data");
-    add(step, true, `${title}, ${await page.locator("button[data-session]:visible").count()} sessions`);
+    add(step, true, `${title}, ${await sessions.count()} sessions`);
 
     step = NAMES.map;
     await session.click();
@@ -228,18 +293,24 @@ export async function checkSite(page: Page, site: string): Promise<SiteResult> {
     add(step, false, firstLine(err));
   }
 
+  const unfinished = open();
+  const hung = unfinished.filter((d) => ours(d.url));
+  if (hung.length > 0) outage = true;
+  failed.push(...hung.map((d) => `${new URL(d.url).pathname}: did not finish`));
   add(NAMES.requests, failed.length === 0, [...new Set(failed)].slice(0, 5).join("; ") || "none");
   add(NAMES.console, errors.length === 0, [...new Set(errors)].slice(0, 5).join("; ") || "none");
-  const total = sizes.reduce((sum, s) => sum + s.bytes, 0);
-  const largest = [...sizes].sort((a, b) => b.bytes - a.bytes)[0];
+  const total = totalBytes();
+  const largest = all().sort((a, b) => b.bytes - a.bytes)[0];
   const largestText = largest ? `, largest ${mb(largest.bytes)} from ${largest.url.split("?")[0]}` : "";
-  const waiting = pending.size > 0 ? `, ${pending.size} downloads still not finished` : "";
-  add(NAMES.weight, total <= MAX_BYTES && !waiting, `${mb(total)} of ${mb(MAX_BYTES)}${largestText}${waiting}`);
+  // A slow image host is not our fault, so it is reported and does not fail the check.
+  const slow = unfinished.filter((d) => !hung.includes(d)).map((d) => `${d.url.split("?")[0]} (${mb(d.bytes)} so far)`);
+  const slowText = slow.length > 0 ? `. ${slow.length} not finished: ${slow.slice(0, 5).join(", ")}` : "";
+  add(NAMES.weight, total <= MAX_BYTES, `${mb(total)} of ${mb(MAX_BYTES)}${largestText}${slowText}`);
 
-  const all = Object.values(NAMES).map(
+  const results = Object.values(NAMES).map(
     (name) => checks.find((c) => c.name === name) ?? { name, ok: null, detail: "not reached" },
   );
-  return { ok: all.every((c) => c.ok), outage, checks: all };
+  return { ok: results.every((c) => c.ok), outage, checks: results };
 }
 
 export function report(site: string, result: SiteResult, attempt: number): string {
