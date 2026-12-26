@@ -1,0 +1,56 @@
+name: Weekly live check
+
+# Asks the live site, which asks each cinema chain as it does for a visitor. It never asks a chain itself.
+# It depends on services we do not run, so it stays out of CI and is never a required check.
+
+on:
+  schedule:
+    - cron: "17 20 * * 0" # Monday morning in Sydney
+  workflow_dispatch:
+    inputs:
+      fail_on_purpose:
+        description: Only fail, to test the failure email. Does not ask the site anything.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Needs no packages. Do not rerun it to see if a chain has changed its mind.
+  chains:
+    if: ${{ !inputs.fail_on_purpose }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      - run: node scripts/live-chains.mjs https://seatfinder.miloli.org
+
+  # After the chains, passed or failed, so that both together stay under the site's limit per visitor.
+  site:
+    needs: chains
+    if: ${{ !cancelled() && !inputs.fail_on_purpose }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Tries once more by itself, and only if the site did not answer properly.
+      - run: npx tsx scripts/live-site.ts https://seatfinder.miloli.org
+
+  fail-on-purpose:
+    if: ${{ inputs.fail_on_purpose }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo "Failed on purpose. The site was not asked anything." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1

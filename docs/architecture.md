@@ -160,6 +160,9 @@ The schema is [`../db/schema.sql`](../db/schema.sql). The original design is in
 `npm test` runs package suites against offline fixtures; DB-backed tests skip unless `DATABASE_URL`
 points at a disposable Postgres. `npm run docs:check` fails on private paths, private addresses and
 broken links. `npm run test:e2e -w @auscinema/web` runs the route-mocked browser
-acceptance flow, and `npm run smoke` runs `scripts/smoke.ts` against live backends. See the root
+acceptance flow, and `npm run smoke` runs `scripts/smoke.ts` against live backends.
+The [weekly live check](../.github/workflows/live-check.yml) is separate from CI. It asks the live site for a
+seat map from each chain (`scripts/live-chains.mjs`), then opens the site at phone size
+(`scripts/live-site.ts`). See the root
 [`README.md`](../README.md) for commands and
 [`../deploy/README.md`](../deploy/README.md) for the compose stack.
