@@ -1,7 +1,7 @@
 import { formatShortDate, formatTime, relativeTimeAgo, seatQuality } from "../format";
 import type { CinemaFilm } from "./cinemaFilms";
 import type { TitleGroup } from "./grouping";
-import { displayMovieTitle, optionFormatBadge } from "./present";
+import { cardPosterUrl, displayMovieTitle, optionFormatBadge } from "./present";
 import type { CinemaOption } from "./types";
 
 const NEXT_SHOWN = 5;
@@ -73,7 +73,7 @@ export function CinemaFilmList({ films, alone, onSelect, onSelectSession }: Prop
           <li key={film.key} className="cinemafilm">
             {poster && (
               <span className="cinemafilm__art">
-                <img src={poster} alt="" loading="lazy" />
+                <img src={cardPosterUrl(poster)} alt="" loading="lazy" />
               </span>
             )}
             <div className="cinemafilm__body">

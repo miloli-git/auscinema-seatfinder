@@ -8,7 +8,7 @@ import { checkedLine, cinemaFilms } from "./cinemaFilms";
 import { isCinema, type CinemaRef } from "./film";
 import { groupTitles, matchesSearch, type TitleGroup } from "./grouping";
 import { blockTextColor, blockTokenFor } from "./palette";
-import { displayMovieTitle } from "./present";
+import { cardPosterUrl, displayMovieTitle } from "./present";
 import { RareSeats } from "./RareSeats";
 import { sortGroups, type SortMode } from "./sort";
 import { Stepper } from "./Stepper";
@@ -57,7 +57,7 @@ function PosterArt({ url, alt }: { url: string | null; alt: string }) {
   if (!url) return null;
   return (
     <span className="postercard__art">
-      <img src={url} alt={alt} loading="lazy" />
+      <img src={cardPosterUrl(url)} alt={alt} loading="lazy" />
     </span>
   );
 }
