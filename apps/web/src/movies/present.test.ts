@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNotice, displayCinemaName, fitTierLabel, freshnessLabel, optionFormatBadge } from "./present";
+import { cardPosterUrl, dayNotice, displayCinemaName, fitTierLabel, freshnessLabel, optionFormatBadge } from "./present";
 import type { Option } from "./types";
 
 function option(overrides: Partial<Option>): Option {
@@ -139,5 +139,18 @@ describe("dayNotice", () => {
       "The good seats here were last checked 5h ago, so they may have gone.",
     );
     expect(dayNotice([option({ effectiveParty: 1, freshness: stale })], 74, NOW)).toMatch(/when last checked, and some of those checks are old/);
+  });
+});
+
+describe("cardPosterUrl", () => {
+  it("asks the Hoyts image host for a card-sized picture", () => {
+    expect(cardPosterUrl("https://imgix.hoyts.com.au/mx/posters/au/a.jpg")).toBe(
+      "https://imgix.hoyts.com.au/mx/posters/au/a.jpg?w=600&fit=max&auto=format,compress",
+    );
+  });
+
+  it("leaves other hosts and odd values alone", () => {
+    for (const url of ["https://cdn.eventcinemas.com.au/poster.jpg", "https://example.org/imgix.hoyts.com.au/a.jpg", "not a url"])
+      expect(cardPosterUrl(url)).toBe(url);
   });
 });

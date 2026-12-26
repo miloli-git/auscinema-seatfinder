@@ -6,6 +6,12 @@ import type { SeatPick } from "../seatPick";
 import type { Chain, ScoredSeat } from "../types";
 import type { Option, OptionFreshness } from "./types";
 
+/** Hoyts links the print file, up to 16 MB. Its image host resizes on request; 600 px covers a card on a 3x phone. */
+export function cardPosterUrl(url: string): string {
+  if (!url.startsWith("https://imgix.hoyts.com.au/")) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}w=600&fit=max&auto=format,compress`;
+}
+
 /**
  * Contract §5's "cinemaName never empty" holds only in steady state — the API's blank-name
  * backfill is a cache-only COALESCE onto the most recent non-blank name per (chain, cinemaId), so

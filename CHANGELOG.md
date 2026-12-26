@@ -5,6 +5,14 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-26
+
+**The film list loads much faster, most of all on a phone.**
+
+### Fixed
+- Hoyts posters now load at the size they are shown. The list used to download the full print files, up to
+  16 MB for one poster.
+
 ## [2.2.3] - 2026-12-25
 
 **Film cards now line up, row by row, on phones and on larger screens.**
