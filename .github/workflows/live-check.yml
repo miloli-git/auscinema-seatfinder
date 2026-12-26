@@ -7,13 +7,20 @@ on:
   schedule:
     - cron: "17 20 * * 0" # Monday morning in Sydney
   workflow_dispatch:
+    inputs:
+      fail_on_purpose:
+        description: Only fail, to test the failure email. Asks no chain and does not open the site.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  # Event and Hoyts only: Reading and Village refuse requests from GitHub, so they are checked elsewhere.
   # No retry here: a chain that says no is asked once a week, not twice.
   chains:
+    if: ${{ !inputs.fail_on_purpose }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -27,7 +34,7 @@ jobs:
       - run: npm ci
       - name: Ask each chain for one seat map
         shell: bash # adds pipefail, so tee does not hide a failure
-        run: npm run smoke 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
+        run: npm run smoke -- --chains=event,hoyts 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
       - name: Summary
         if: always()
         run: |
@@ -35,12 +42,13 @@ jobs:
             echo "### Chains"
             echo
             echo '```text'
-            grep -E '^(PASS|FAIL) |^[0-9]+/[0-9]+ passed|^smoke crashed' "$RUNNER_TEMP/smoke.txt" \
+            grep -E '^(PASS|FAIL) |^[0-9]+/[0-9]+ passed|^smoke (crashed|not started)' "$RUNNER_TEMP/smoke.txt" \
               || echo "The check did not finish. See the log."
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
   site:
+    if: ${{ !inputs.fail_on_purpose }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,3 +61,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # Tries once more by itself, and only if the site did not answer properly.
       - run: npx tsx scripts/live-site.ts https://seatfinder.miloli.org
+
+  fail-on-purpose:
+    if: ${{ inputs.fail_on_purpose }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo "Failed on purpose. No chain was asked and the site was not opened." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
